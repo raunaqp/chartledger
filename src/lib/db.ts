@@ -154,6 +154,15 @@ create table if not exists invoices (
   paid_at            timestamptz
 );
 
+create table if not exists prepaid_credits (
+  session_id   text primary key,
+  amount_cents integer not null,
+  currency     text not null default 'usd',
+  customer_id  text,
+  event_id     text,
+  created_at   timestamptz not null default now()
+);
+
 create table if not exists stripe_events (
   id          text primary key,
   type        text not null,

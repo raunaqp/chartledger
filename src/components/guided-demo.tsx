@@ -67,7 +67,7 @@ function Simulated({ children }: { children: React.ReactNode }) {
     <div className="rounded-lg border border-amber-200 bg-amber-50/60 p-4">
       <p className="mb-2.5 flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-amber-800 uppercase">
         <Ban className="size-3.5" />
-        Simulated locally · no Stripe objects created
+        Walkthrough simulation · no Stripe objects created
       </p>
       {children}
     </div>
@@ -548,12 +548,34 @@ export function GuidedDemo({
             ) : null}
             <Simulated>
               <p className="mb-3 text-[13px] text-navy-800">
-                Try it. Pick a chart and simulate failing its audit — ChartLedger
-                will tell you which financial correction applies and why.{" "}
+                Pick a chart and simulate failing its audit — ChartLedger will
+                tell you which correction applies and why.{" "}
                 <strong>
-                  This runs entirely in your browser and creates nothing in Stripe.
-                </strong>
+                  This preview runs in your browser and creates nothing in Stripe.
+                </strong>{" "}
+                The live workflow on the Quality Audits page does the opposite:
+                it creates real Stripe objects.
               </p>
+              <ul className="mb-3 space-y-1 text-[12.5px] text-navy-700">
+                <li>
+                  <strong>Invoiced chart fails</strong> → a real Stripe credit note
+                  is issued against that invoice.
+                </li>
+                <li>
+                  <strong>Pre-invoice chart fails</strong> → its Stripe usage event
+                  is cancelled, so it is never billed.
+                </li>
+                <li>
+                  <strong>This walkthrough</strong> → no Stripe mutation of any kind.
+                </li>
+              </ul>
+              <Link
+                href="/audits"
+                className="mb-3 inline-flex items-center gap-1 text-[12.5px] font-semibold text-accent-700 hover:text-accent-800"
+              >
+                Run a live audit on the Quality Audits page{" "}
+                <ArrowRight className="size-3.5" />
+              </Link>
               <div className="flex flex-wrap items-center gap-2">
                 <select
                   value={simChart}
@@ -607,8 +629,8 @@ export function GuidedDemo({
                     )}
                   </p>
                   <p className="mt-2 text-[12px] text-amber-800">
-                    Simulated. Step 6 shows the real Stripe objects produced when
-                    this was actually run.
+                    Preview only — nothing was sent to Stripe. Step 6 shows the
+                    real Stripe objects produced when this was run for real.
                   </p>
                 </div>
               ) : null}

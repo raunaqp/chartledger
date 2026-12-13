@@ -20,7 +20,9 @@ import { ExternalLink, Zap, Database } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
-export default async function SettingsPage() {
+export default async function SettingsPage(props: PageProps<"/settings">) {
+  const sp = await props.searchParams;
+  const adminMode = (Array.isArray(sp.admin) ? sp.admin[0] : sp.admin) === "1";
   const env = envReport();
   let cfg = null;
   let events: { id: string; type: string; received_at: string; handled: boolean; note: string | null }[] = [];
@@ -238,15 +240,19 @@ export default async function SettingsPage() {
           title="Demonstration data"
           subtitle="Reseeding rebuilds the chart ledger from scratch. Stripe objects are not affected."
           action={
-            <ActionButton
-              endpoint="/api/demo/seed"
-              payload={{ force: true }}
-              label="Reset &amp; reseed ledger"
-              pendingLabel="Reseeding…"
-              variant="danger"
-              icon={<Database className="size-3.5" />}
-              confirm="This deletes all local chart, audit and invoice records and reseeds the demonstration workload. Continue?"
-            />
+            adminMode ? (
+              <ActionButton
+                endpoint="/api/demo/seed"
+                payload={{ force: true }}
+                label="Reset &amp; reseed ledger"
+                pendingLabel="Reseeding…"
+                variant="danger"
+                icon={<Database className="size-3.5" />}
+                confirm="This permanently deletes every chart, audit and invoice record in the ledger and rebuilds the demonstration workload. This cannot be undone. Continue?"
+              />
+            ) : (
+              <Badge tone="slate">Locked</Badge>
+            )
           }
         />
         <div className="px-5 py-4 text-[12.5px] leading-relaxed text-navy-600">
@@ -254,6 +260,13 @@ export default async function SettingsPage() {
           <Badge tone="slate">Seeded demo data</Badge>, carry no Stripe object ids
           and are never presented as Stripe transactions. Charts processed after
           seeding generate real test-mode meter events, invoices and credit notes.
+          {!adminMode ? (
+            <p className="mt-3 text-[12px] text-navy-400">
+              The reset control is disabled so the demonstration ledger cannot be
+              erased by accident. Append <Mono>?admin=1</Mono> to this page&rsquo;s
+              URL to enable it.
+            </p>
+          ) : null}
         </div>
       </Card>
     </div>

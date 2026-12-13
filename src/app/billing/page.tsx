@@ -6,6 +6,7 @@ import {
 } from "@/lib/billing";
 import { ledgerSummary, listInvoices } from "@/lib/ledger";
 import { storedStripeConfig } from "@/lib/stripe-setup";
+import { prepaidState, CREDIT_PACKS } from "@/lib/prepaid";
 import { currentPeriod } from "@/lib/synthetic";
 import { dashboardUrl } from "@/lib/stripe";
 import { envReport } from "@/lib/env";
@@ -40,13 +41,14 @@ export default async function BillingPage() {
 
   const period = currentPeriod();
   const cfg = await storedStripeConfig();
-  const [local, summary, invoices, preview, usage, balance] = await Promise.all([
+  const [local, summary, invoices, preview, usage, balance, prepaid] = await Promise.all([
     localPreview(period),
     ledgerSummary(period),
     listInvoices(),
     stripeUpcomingPreview(),
     stripeMeterUsage(),
     customerBalance(),
+    prepaidState(),
   ]);
 
   const latest = invoices[0] ?? null;
@@ -138,12 +140,20 @@ export default async function BillingPage() {
       </Card>
 
       {/* -------------------------------- local vs stripe comparison */}
+      <div className="rounded-lg border border-navy-200 bg-white px-4 py-3 text-[12.5px] leading-relaxed text-navy-600">
+        <strong className="text-navy-900">These two figures cover different periods and are not expected to match.</strong>{" "}
+        ChartLedger&rsquo;s dashboard shows cumulative activity across the
+        selected dataset. Stripe&rsquo;s upcoming invoice reflects usage within
+        the current billing period only — the period restarts each time an
+        invoice is generated.
+      </div>
+
       <section className="grid gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader
             title="Ledger preview"
-            subtitle="ChartLedger's own calculation. Not a Stripe amount."
-            action={<Badge tone="slate">Local</Badge>}
+            subtitle="Cumulative activity across the selected dataset. ChartLedger's own calculation, not a Stripe amount."
+            action={<Badge tone="slate">Local · all activity</Badge>}
           />
           <Table>
             <thead>
@@ -202,8 +212,8 @@ export default async function BillingPage() {
         <Card>
           <CardHeader
             title="Upcoming invoice"
-            subtitle="Computed by Stripe for the metered subscription."
-            action={<Badge tone="blue">Stripe</Badge>}
+            subtitle="Usage within the current Stripe billing period only."
+            action={<Badge tone="blue">Stripe · current period</Badge>}
           />
           {!preview.ok ? (
             <div className="px-5 py-4">
@@ -393,6 +403,66 @@ export default async function BillingPage() {
               ))}
             </tbody>
           </Table>
+        )}
+      </Card>
+
+      {/* ----------------------------------------- prepaid credits */}
+      <Card>
+        <CardHeader
+          title="Prepaid credit packs"
+          subtitle="Bought through Stripe Checkout. Credits are granted only after Stripe confirms the payment, and only once per checkout session."
+          action={
+            <span className="text-right">
+              <span className="block text-[11px] font-semibold tracking-wide text-navy-500 uppercase">
+                Prepaid balance
+              </span>
+              <span className="block text-lg font-semibold text-navy-950 tnum">
+                {usd(prepaid.balanceCents)}
+              </span>
+            </span>
+          }
+        />
+        <div className="flex flex-wrap items-center gap-3 px-5 py-4">
+          {CREDIT_PACKS.map((pack) => (
+            <a
+              key={pack.amountCents}
+              href={pack.url}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2 text-[13px] font-semibold text-navy-800 ring-1 ring-navy-200 ring-inset transition-colors hover:bg-navy-50"
+            >
+              Buy {pack.label} credit
+              <ExternalLink className="size-3.5 text-navy-400" />
+            </a>
+          ))}
+          <span className="text-[12px] text-navy-400">
+            Opens Stripe Checkout in test mode · card 4242 4242 4242 4242
+          </span>
+        </div>
+        {prepaid.purchases.length ? (
+          <Table>
+            <thead>
+              <tr>
+                <Th>Checkout session</Th>
+                <Th>Purchased</Th>
+                <Th right>Credit</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {prepaid.purchases.map((p) => (
+                <tr key={p.session_id}>
+                  <Td><Mono>{p.session_id}</Mono></Td>
+                  <Td className="text-[12.5px]">{dateTime(p.created_at)}</Td>
+                  <Td right>{usd(p.amount_cents)}</Td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
+        ) : (
+          <Empty>
+            No prepaid credits purchased yet. Credits appear here only after
+            Stripe confirms the checkout session via webhook.
+          </Empty>
         )}
       </Card>
 
