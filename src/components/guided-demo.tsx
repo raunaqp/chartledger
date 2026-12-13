@@ -225,10 +225,12 @@ export function GuidedDemo({
   charts,
   evidence,
   rates,
+  flagshipId,
 }: {
   charts: DemoChart[];
   evidence: StripeEvidence;
   rates: { label: string; unitAmountCents: number; description: string; eventName: string }[];
+  flagshipId?: string | null;
 }) {
   const [step, setStep] = useState(0);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -286,6 +288,11 @@ export function GuidedDemo({
             <span className="text-[13px] font-semibold text-navy-900">
               {STEP_TITLES[step]}
             </span>
+            {flagshipId && step > 0 && step < 6 ? (
+              <span className="hidden text-[11px] text-navy-400 sm:inline">
+                following <span className="mono">{flagshipId}</span>
+              </span>
+            ) : null}
           </div>
           <div className="flex items-center gap-2">
             <Button variant="ghost" onClick={restart} disabled={step === 0 && !simResult}>
@@ -700,11 +707,18 @@ export function GuidedDemo({
 
             <Prose>
               <p className="text-[13px] text-navy-500">
-                Neither path can run twice. A unique credit key per chart audit,
-                plus a Stripe idempotency key scoped to the request, means a
-                repeated failure returns the original correction rather than
+                Neither path can run twice. A unique correction key per chart
+                audit, plus a Stripe idempotency key scoped to the request, means
+                a repeated failure returns the original correction rather than
                 issuing a second one.
               </p>
+              {flagshipId ? (
+                <p className="text-[13px] text-navy-500">
+                  The full lifecycle of <span className="mono">{flagshipId}</span>{" "}
+                  — intake, coding, pricing, metering, invoicing, audit failure
+                  and correction — is laid out below this walkthrough.
+                </p>
+              ) : null}
             </Prose>
 
             {evidence.webhookEvents.length ? (
@@ -745,7 +759,7 @@ export function GuidedDemo({
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <Metric label="First-pass acceptance" body="Charts coded right first time, with no escalation and no audit failure." />
               <Metric label="Rework rate" body="Escalations plus audit failures as a share of charts delivered." />
-              <Metric label="Quality credits recovered" body="Money returned to the buyer because the work did not hold up." />
+              <Metric label="Quality credits recovered" body="Money returned when the delivered work did not hold up." />
               <Metric label="Cost per accepted chart" body="Gross billed less credits, divided by charts that passed. The real unit cost." />
             </div>
             <Card className="bg-navy-900 p-6 text-white">

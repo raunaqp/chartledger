@@ -54,14 +54,14 @@ export default async function BillingPage() {
   return (
     <div className="space-y-6">
       <SectionTitle
-        sub={`Current usage period ${periodLabel(period)} · metered subscription ${cfg.subscriptionId ?? "not provisioned"}`}
+        sub={`${periodLabel(period)} · subscription ${cfg.subscriptionId ?? "not provisioned"}`}
       >
         Billing &amp; Invoices
       </SectionTitle>
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
-          label="Gross this period"
+          label="Gross billed"
           value={usd(local.grossCents)}
           sub={`${num(summary.totalCharts)} charts processed`}
           tone="blue"
@@ -81,7 +81,7 @@ export default async function BillingPage() {
         <StatCard
           label="Net payable"
           value={usd(local.netCents)}
-          sub="ChartLedger ledger calculation"
+          sub="Ledger calculation"
           tone="green"
         />
       </section>
@@ -90,7 +90,7 @@ export default async function BillingPage() {
       <Card>
         <CardHeader
           title="Invoice actions"
-          subtitle="Generating an invoice closes the current usage period on the Stripe subscription and finalizes the invoice Stripe issues for the metered usage."
+          subtitle="Generating an invoice closes the current usage period and finalizes the invoice Stripe issues."
         />
         <div className="flex flex-wrap items-start gap-4 px-5 py-4">
           <ActionButton
@@ -141,9 +141,9 @@ export default async function BillingPage() {
       <section className="grid gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader
-            title="1 · Local invoice preview"
-            subtitle="ChartLedger's own calculation from the chart ledger. Not a Stripe amount."
-            action={<Badge tone="slate">Local ledger</Badge>}
+            title="Ledger preview"
+            subtitle="ChartLedger's own calculation. Not a Stripe amount."
+            action={<Badge tone="slate">Local</Badge>}
           />
           <Table>
             <thead>
@@ -201,9 +201,9 @@ export default async function BillingPage() {
 
         <Card>
           <CardHeader
-            title="2 · Stripe-computed upcoming invoice"
-            subtitle="Returned by Stripe for the metered subscription. Every figure below comes from Stripe."
-            action={<Badge tone="blue">Stripe API</Badge>}
+            title="Upcoming invoice"
+            subtitle="Computed by Stripe for the metered subscription."
+            action={<Badge tone="blue">Stripe</Badge>}
           />
           {!preview.ok ? (
             <div className="px-5 py-4">
@@ -216,7 +216,7 @@ export default async function BillingPage() {
               <Table>
                 <thead>
                   <tr>
-                    <Th>Stripe line item</Th>
+                    <Th>Line item</Th>
                     <Th right>Qty</Th>
                     <Th right>Amount</Th>
                   </tr>
@@ -234,12 +234,14 @@ export default async function BillingPage() {
                     preview.lines.map((l, i) => (
                       <tr key={i}>
                         <Td>
-                          <span className="block text-[13px]">{l.description}</span>
+                          <span className="block text-[13px] font-medium text-navy-900">
+                            {l.outcome ? OUTCOMES[l.outcome].label : "Metered usage"}
+                          </span>
+                          <span className="block truncate text-[11px] text-navy-400">
+                            {l.description}
+                          </span>
                           {l.priceId ? (
-                            <Mono className="block text-[10.5px]">
-                              {l.priceId}
-                              {l.meterId ? ` · ${l.meterId}` : ""}
-                            </Mono>
+                            <Mono className="block text-[10.5px]">{l.priceId}</Mono>
                           ) : null}
                         </Td>
                         <Td right>{l.quantity ?? "—"}</Td>
@@ -279,8 +281,8 @@ export default async function BillingPage() {
       {/* ----------------------------------------- meter usage */}
       <Card>
         <CardHeader
-          title="Stripe meter usage (read back from Stripe)"
-          subtitle="Aggregated event counts per billing meter for this customer, this month. Meter events can take up to a minute to aggregate."
+          title="Meter usage"
+          subtitle="Aggregated by Stripe for this customer this month. Usage can take up to a minute to appear."
         />
         <Table>
           <thead>
@@ -316,14 +318,13 @@ export default async function BillingPage() {
       {/* ----------------------------------------- invoices */}
       <Card>
         <CardHeader
-          title="3 · Stripe invoices"
-          subtitle="Real Stripe invoice objects issued for this customer."
-          action={<Badge tone="green">Stripe objects</Badge>}
+          title="Invoices"
+          subtitle="Finalized Stripe invoices issued to this customer."
+          action={<Badge tone="green">Stripe</Badge>}
         />
         {invoices.length === 0 ? (
           <Empty>
-            No Stripe invoice has been generated yet. Use{" "}
-            <strong>Generate Stripe invoice</strong> above.
+            No invoice generated yet.
           </Empty>
         ) : (
           <Table>
@@ -398,8 +399,8 @@ export default async function BillingPage() {
       {/* ----------------------------------------- balance */}
       <Card>
         <CardHeader
-          title="Customer balance &amp; next-invoice reconciliation"
-          subtitle="Quality credits land on the Stripe customer balance and offset the next invoice automatically."
+          title="Customer balance"
+          subtitle="Quality credits land here and offset the next invoice automatically."
         />
         {"error" in balance ? (
           <div className="px-5 py-4">

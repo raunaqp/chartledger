@@ -18,8 +18,8 @@ export interface Candidate {
 }
 
 /**
- * Fails a chart in the buyer's quality audit and shows exactly what financial
- * correction Stripe applied — credit note id included.
+ * Records a failed quality audit and reports the financial correction Stripe
+ * applied, including the credit note id.
  */
 export function AuditForm({
   candidates,
@@ -78,7 +78,7 @@ export function AuditForm({
       <div className="grid gap-4 lg:grid-cols-2">
         <label className="block">
           <span className="mb-1.5 block text-[11px] font-semibold tracking-wide text-navy-500 uppercase">
-            Chart under audit
+            Chart
           </span>
           <select
             value={chartId}
@@ -115,14 +115,12 @@ export function AuditForm({
       {selected ? (
         <div className="flex flex-wrap items-center gap-2 rounded-lg bg-navy-50 px-3 py-2.5 text-xs text-navy-700">
           <Badge tone={selected.invoiceId ? "green" : "amber"}>
-            {selected.invoiceId
-              ? "Scenario 2 — already invoiced"
-              : "Scenario 1 — not yet invoiced"}
+            {selected.invoiceId ? "Already invoiced" : "Not yet invoiced"}
           </Badge>
           <span>
             {selected.invoiceId
-              ? `A real Stripe credit note will be created against invoice ${selected.invoiceId} and the credit applied to the customer balance.`
-              : "The chart will be withdrawn from billable usage and its Stripe meter event cancelled. No credit note is created, because there is no invoice to credit."}
+              ? `A Stripe credit note will be issued against invoice ${selected.invoiceId}, and the credit applied to the customer balance.`
+              : "The chart is withdrawn from billable usage and its Stripe meter event cancelled. No credit note is created — there is no invoice to credit."}
           </span>
         </div>
       ) : null}

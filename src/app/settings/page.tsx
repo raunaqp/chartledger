@@ -41,12 +41,12 @@ export default async function SettingsPage() {
 
   return (
     <div className="space-y-6">
-      <SectionTitle sub="Everything ChartLedger talks to, and whether it is actually working.">
+      <SectionTitle sub="Connected services and the Stripe objects provisioned for this deployment.">
         Stripe Integration
       </SectionTitle>
 
       <Card>
-        <CardHeader title="Environment" subtitle="Server-side configuration. Secrets are never sent to the browser." />
+        <CardHeader title="Environment" subtitle="Server-side configuration." />
         <Table>
           <thead>
             <tr>
@@ -108,7 +108,7 @@ export default async function SettingsPage() {
       <Card>
         <CardHeader
           title="Stripe Billing objects"
-          subtitle="Provisioning is idempotent — running it again reuses what already exists instead of creating duplicates."
+          subtitle="Re-running provisioning reuses these objects rather than creating duplicates."
           action={
             <ActionButton
               endpoint="/api/stripe/setup"
@@ -184,8 +184,8 @@ export default async function SettingsPage() {
 
       <Card>
         <CardHeader
-          title="Webhook events received"
-          subtitle="Each event id is stored before it is processed, so a Stripe retry cannot apply the same change twice."
+          title="Webhook events"
+          subtitle="Recent events from Stripe. Replayed events are ignored."
         />
         {events.length === 0 ? (
           <Empty>
@@ -236,7 +236,7 @@ export default async function SettingsPage() {
       <Card>
         <CardHeader
           title="Demonstration data"
-          subtitle="Reseeding deletes every chart, audit and invoice record in the ledger and rebuilds the demonstration workload. Stripe objects are untouched."
+          subtitle="Reseeding rebuilds the chart ledger from scratch. Stripe objects are not affected."
           action={
             <ActionButton
               endpoint="/api/demo/seed"
@@ -250,12 +250,10 @@ export default async function SettingsPage() {
           }
         />
         <div className="px-5 py-4 text-[12.5px] leading-relaxed text-navy-600">
-          Seeded charts carry the meter status{" "}
-          <Badge tone="slate">Seeded demo data</Badge> and no Stripe object ids.
-          They are a believable history for the demonstration — they were never
-          sent to Stripe and are never presented as Stripe transactions. Charts
-          processed after seeding generate real Stripe meter events, real invoices
-          and real credit notes in test mode.
+          Seeded charts are marked{" "}
+          <Badge tone="slate">Seeded demo data</Badge>, carry no Stripe object ids
+          and are never presented as Stripe transactions. Charts processed after
+          seeding generate real test-mode meter events, invoices and credit notes.
         </div>
       </Card>
     </div>

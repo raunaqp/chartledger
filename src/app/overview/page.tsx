@@ -52,7 +52,7 @@ export default async function OverviewPage() {
   return (
     <div className="space-y-6">
       <SectionTitle
-        sub={`Outcome-based ledger for outsourced medical coding · current period ${periodLabel(currentPeriod())}`}
+        sub={`Chart-level billing for outsourced medical coding · ${periodLabel(currentPeriod())}`}
       >
         Overview
       </SectionTitle>
@@ -62,9 +62,8 @@ export default async function OverviewPage() {
       {allTime.totalCharts === 0 ? (
         <Card>
           <Empty>
-            No charts in the ledger yet. Use <strong>Load demo workload</strong>{" "}
-            above to bring in the seeded 2,400-chart history, then process charts
-            to bill Stripe for real.
+            No charts yet. Load the demonstration workload above, then process
+            charts to record usage in Stripe.
           </Empty>
         </Card>
       ) : null}
@@ -77,7 +76,7 @@ export default async function OverviewPage() {
           tone="blue"
         />
         <StatCard
-          label="Gross billing"
+          label="Gross billed"
           value={usd(allTime.grossCents)}
           sub={`${usd(thisPeriod.grossCents)} this period`}
           tone="neutral"
@@ -99,8 +98,8 @@ export default async function OverviewPage() {
       <section className="grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader
-            title="Processing outcome distribution"
-            subtitle="Every chart is priced by its coding outcome. Figures are computed from the chart ledger."
+            title="Outcome mix"
+            subtitle="Charts priced by coding outcome."
             action={
               <Link
                 href="/charts"
@@ -116,7 +115,7 @@ export default async function OverviewPage() {
         <Card>
           <CardHeader
             title="Quality acceptance"
-            subtitle="Share of processed charts that have not failed the buyer's audit."
+            subtitle="Charts that have not failed audit."
           />
           <div className="px-5 py-4">
             <p className="text-4xl font-semibold tracking-tight text-navy-950 tnum">
@@ -144,8 +143,8 @@ export default async function OverviewPage() {
       <section className="grid gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader
-            title="Recent chart events"
-            subtitle="Chart-level ledger entries, newest first."
+            title="Recent charts"
+            subtitle="Newest first."
           />
           {latestCharts.length === 0 ? (
             <Empty>No charts processed yet.</Empty>
@@ -190,7 +189,7 @@ export default async function OverviewPage() {
         <Card>
           <CardHeader
             title="Recent audit failures"
-            subtitle="Each failure carries its own financial correction."
+            subtitle="Each failure carries a financial correction."
           />
           {failures.length === 0 ? (
             <Empty>No audit failures recorded.</Empty>
@@ -229,7 +228,7 @@ export default async function OverviewPage() {
       <Card>
         <CardHeader
           title="Vendor performance"
-          subtitle="Quality-adjusted economics per India-based delivery partner."
+          subtitle="Quality-adjusted cost by delivery partner."
           action={
             <Link
               href="/vendors"
@@ -278,8 +277,8 @@ export default async function OverviewPage() {
 
       <Card>
         <CardHeader
-          title="Activity log"
-          subtitle="Ledger and Stripe reconciliation events."
+          title="Activity"
+          subtitle="Ledger and Stripe reconciliation."
           action={
             cfg.subscriptionId ? (
               <Badge tone="blue" mono>
@@ -323,7 +322,7 @@ function GettingStarted() {
   const env = envReport();
   return (
     <div className="space-y-6">
-      <SectionTitle sub="ChartLedger needs two things before it can do anything real.">
+      <SectionTitle sub="Two settings are required before ChartLedger can run.">
         Setup required
       </SectionTitle>
       <Card className="p-6">
@@ -336,8 +335,8 @@ function GettingStarted() {
               <strong className="block text-navy-900">
                 Postgres connection string
               </strong>
-              Set <Mono>DATABASE_URL</Mono> — the chart ledger is persistent, not
-              in-memory. {env.databaseUrlPresent ? "✓ present" : "✗ missing"}
+              Connection string for the chart ledger.{" "}
+              {env.databaseUrlPresent ? "Present." : "Missing."}
             </span>
           </li>
           <li className="flex gap-3">
@@ -346,9 +345,8 @@ function GettingStarted() {
             </span>
             <span>
               <strong className="block text-navy-900">Stripe test secret key</strong>
-              Set <Mono>STRIPE_SECRET_KEY</Mono> to an{" "}
-              <Mono>sk_test_…</Mono> key.{" "}
-              {env.stripeKeyPresent ? "✓ present" : "✗ missing"}
+              An <Mono>sk_test_…</Mono> key.{" "}
+              {env.stripeKeyPresent ? "Present." : "Missing."}
             </span>
           </li>
         </ol>

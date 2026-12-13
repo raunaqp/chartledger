@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { envReport } from "@/lib/env";
 import { demoSample, stripeEvidence } from "@/lib/demo";
+import { flagshipChart } from "@/lib/flagship";
+import { FlagshipTimeline } from "@/components/flagship-timeline";
 import { OUTCOME_LIST } from "@/lib/pricing";
 import { GuidedDemo } from "@/components/guided-demo";
 import { Card, Badge, Mono } from "@/components/ui/primitives";
@@ -25,7 +27,11 @@ export default async function DemoPage() {
     );
   }
 
-  const [charts, evidence] = await Promise.all([demoSample(), stripeEvidence()]);
+  const [charts, evidence, flagship] = await Promise.all([
+    demoSample(),
+    stripeEvidence(),
+    flagshipChart(),
+  ]);
 
   return (
     <div className="space-y-5">
@@ -39,9 +45,9 @@ export default async function DemoPage() {
             <Badge tone="slate">Read-only walkthrough</Badge>
           </div>
           <p className="mt-1 max-w-3xl text-sm text-navy-500">
-            Seven steps, about three minutes. Real Stripe test-mode objects are
-            marked in green, synthetic chart records in grey, and anything you
-            simulate in amber — nothing here bills anyone or changes Stripe.
+            Seven steps, about three minutes. Real Stripe objects are marked
+            green, synthetic records grey, and simulated actions amber. Nothing
+            in this walkthrough changes Stripe.
           </p>
         </div>
         <Link
@@ -55,6 +61,7 @@ export default async function DemoPage() {
       <GuidedDemo
         charts={charts}
         evidence={evidence}
+        flagshipId={flagship?.chartId ?? null}
         rates={OUTCOME_LIST.map((o) => ({
           label: o.label,
           unitAmountCents: o.unitAmountCents,
@@ -62,6 +69,8 @@ export default async function DemoPage() {
           eventName: o.eventName,
         }))}
       />
+
+      {flagship ? <FlagshipTimeline chart={flagship} /> : null}
     </div>
   );
 }

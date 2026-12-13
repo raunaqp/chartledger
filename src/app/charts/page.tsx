@@ -70,7 +70,7 @@ export default async function ChartsPage(props: PageProps<"/charts">) {
 
   return (
     <div className="space-y-6">
-      <SectionTitle sub="Every chart is a financial event: priced by outcome, metered in Stripe, traceable to an invoice and any credit.">
+      <SectionTitle sub="Every chart priced by outcome and traceable from processing to invoice and credit.">
         Charts
       </SectionTitle>
 
@@ -177,7 +177,7 @@ export default async function ChartsPage(props: PageProps<"/charts">) {
 
           <div className="border-t border-navy-100 px-5 py-4">
             <p className="text-[11px] font-semibold tracking-wide text-navy-500 uppercase">
-              Billing &amp; audit history
+              Audit history
             </p>
             {audits.length === 0 ? (
               <p className="mt-2 text-[13px] text-navy-400">
@@ -209,7 +209,7 @@ export default async function ChartsPage(props: PageProps<"/charts">) {
       <Card>
         <CardHeader
           title="Chart ledger"
-          subtitle={`${num(total)} chart${total === 1 ? "" : "s"} match the current filters. Showing up to 150.`}
+          subtitle={`${num(total)} chart${total === 1 ? "" : "s"} · showing up to 150`}
         />
         <ChartFilters periods={periods} />
         {charts.length === 0 ? (
@@ -280,11 +280,10 @@ export default async function ChartsPage(props: PageProps<"/charts">) {
       </Card>
 
       <p className="text-xs text-navy-400">
-        Charts numbered up to CHART-{String(SEED_TOTAL).padStart(6, "0")} are the
-        seeded demonstration history and carry the{" "}
-        <Badge tone="slate">Seeded demo data</Badge> meter status — they were never
-        sent to Stripe. Everything processed after seeding generates real Stripe
-        meter events.
+        Charts up to CHART-{String(SEED_TOTAL).padStart(6, "0")} are seeded
+        demonstration history, marked{" "}
+        <Badge tone="slate">Seeded demo data</Badge> and never sent to Stripe.
+        Charts processed after seeding generate real Stripe meter events.
       </p>
     </div>
   );

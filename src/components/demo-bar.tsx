@@ -10,24 +10,22 @@ export function DemoBar({ seeded }: { seeded: boolean }) {
       <div className="flex flex-wrap items-start justify-between gap-5">
         <div className="max-w-xl">
           <p className="text-[11px] font-semibold tracking-wide text-accent-300 uppercase">
-            Live demo scenario
+            Chart intake
           </p>
           <h2 className="mt-1 text-lg font-semibold tracking-tight">
-            Process charts and bill Stripe for real
+            Process charts and record usage in Stripe
           </h2>
           <p className="mt-1.5 text-xs leading-relaxed text-navy-200">
-            Each processed chart writes an immutable ledger row and submits a real
-            Stripe Billing meter event against the outcome&rsquo;s metered price.
-            Nothing here is simulated — if Stripe rejects a call you will see the
-            error, not a green tick.
+            Each chart is written to the ledger and metered against its
+            outcome&rsquo;s price. Errors from Stripe are surfaced, never hidden.
           </p>
         </div>
         <div className="flex flex-wrap items-start gap-3">
           {!seeded ? (
             <ActionButton
               endpoint="/api/demo/seed"
-              label="Load demo workload"
-              pendingLabel="Seeding 2,400 charts…"
+              label="Load demonstration data"
+              pendingLabel="Loading…"
               variant="primary"
               icon={<Database className="size-3.5" />}
             />

@@ -61,7 +61,7 @@ export default async function AuditsPage() {
 
   return (
     <div className="space-y-6">
-      <SectionTitle sub="When the buyer fails an outsourced chart, ChartLedger applies the matching financial correction in Stripe automatically — and never twice.">
+      <SectionTitle sub="Fail a chart and the matching financial correction is applied in Stripe automatically — never twice.">
         Quality Audits
       </SectionTitle>
 
@@ -89,15 +89,15 @@ export default async function AuditsPage() {
           value={
             "error" in balance ? "—" : usd(Math.abs(Math.min(balance.balanceCents, 0)))
           }
-          sub="Offsets the next Stripe invoice"
+          sub="Offsets the next invoice"
           tone="green"
         />
       </section>
 
       <Card>
         <CardHeader
-          title="Run a quality audit"
-          subtitle="Pick any processed chart, record the failure, and ChartLedger decides the correct financial correction for its billing state."
+          title="Record an audit"
+          subtitle="The correction applied depends on whether the chart has been invoiced."
         />
         <AuditForm candidates={candidates} reasons={AUDIT_REASONS} />
       </Card>
@@ -105,26 +105,21 @@ export default async function AuditsPage() {
       <section className="grid gap-4 lg:grid-cols-2">
         <Card className="p-5">
           <p className="text-[11px] font-semibold tracking-wide text-navy-500 uppercase">
-            Scenario 1 — chart not yet invoiced
+            Not yet invoiced
           </p>
           <p className="mt-2 text-[13px] leading-relaxed text-navy-600">
-            The chart is withdrawn from billable usage and, if its meter event
-            already reached Stripe, a{" "}
-            <strong className="text-navy-900">meter event adjustment</strong>{" "}
-            cancels that usage so it never reaches an invoice. No credit note is
+            The chart is withdrawn from billable usage and its Stripe meter event
+            is cancelled, so the usage never reaches an invoice. No credit note is
             created — there is no invoice to credit.
           </p>
         </Card>
         <Card className="p-5">
           <p className="text-[11px] font-semibold tracking-wide text-navy-500 uppercase">
-            Scenario 2 — chart already invoiced
+            Already invoiced
           </p>
           <p className="mt-2 text-[13px] leading-relaxed text-navy-600">
-            A real{" "}
-            <strong className="text-navy-900">Stripe credit note</strong> is issued
-            against the finalized invoice under a credit key unique to that chart
-            and audit. The credit lands on the customer balance and offsets the
-            next invoice.
+            A Stripe credit note is issued against the finalized invoice. The
+            credit lands on the customer balance and offsets the next invoice.
           </p>
         </Card>
       </section>
@@ -133,7 +128,7 @@ export default async function AuditsPage() {
         <Card>
           <CardHeader
             title="Corrections needing retry"
-            subtitle="These corrections failed at Stripe. Retrying reuses the same credit key, so a retry cannot double-credit."
+            subtitle="These did not complete at Stripe. Retrying cannot issue a second credit."
           />
           <ul className="divide-y divide-navy-100">
             {retryable.map((r) => (
@@ -158,7 +153,7 @@ export default async function AuditsPage() {
       <Card>
         <CardHeader
           title="Audit history"
-          subtitle="Every audit, its credit key, and the Stripe object that corrected it."
+          subtitle="Every audit and the Stripe object that corrected it."
         />
         {history.length === 0 ? (
           <Empty>No audits recorded yet.</Empty>

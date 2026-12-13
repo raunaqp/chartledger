@@ -42,7 +42,7 @@ export default async function VendorsPage() {
 
   return (
     <div className="space-y-6">
-      <SectionTitle sub="Quality-adjusted economics for each India-based delivery partner. Every metric is derived from the chart ledger — none are hardcoded.">
+      <SectionTitle sub="Quality-adjusted cost for each delivery partner, derived from the chart ledger.">
         Vendor Performance
       </SectionTitle>
 
@@ -78,7 +78,7 @@ export default async function VendorsPage() {
             <StatCard
               label="Credits recovered"
               value={usd(summary.creditCents)}
-              sub="Returned to the buyer on quality failures"
+              sub="Returned on quality failures"
               tone="amber"
             />
           </section>
@@ -86,8 +86,7 @@ export default async function VendorsPage() {
           <Card>
             <CardHeader
               title="Vendor scorecard"
-              subtitle="First-pass acceptance, coding accuracy, rework and the cost the buyer actually pays per usable chart."
-              action={<Badge tone="slate">Derived from the chart ledger</Badge>}
+              subtitle="First-pass acceptance, accuracy, rework and cost per accepted chart."
             />
             <Table>
               <thead>
@@ -137,16 +136,15 @@ export default async function VendorsPage() {
             </Table>
             <p className="px-5 py-3 text-[11px] leading-relaxed text-navy-400">
               <strong>Cost per accepted chart</strong> = (gross billed − quality
-              credits) ÷ charts that did not fail audit. It is the number that
-              decides which vendor is actually cheaper — a low per-chart rate with a
-              high rework rate is not.
+              credits) ÷ charts that passed audit. A low per-chart rate with a high
+              rework rate is not a low cost.
             </p>
           </Card>
 
           <Card>
             <CardHeader
-              title="Outcome-wise processing cost by vendor"
-              subtitle="Where each vendor's volume sits across the three billable outcomes."
+              title="Outcome mix by vendor"
+              subtitle="Volume and value across the three billable outcomes."
             />
             <Table>
               <thead>
@@ -229,8 +227,7 @@ export default async function VendorsPage() {
               ))}
             </div>
             <p className="px-5 pb-4 text-[11px] text-navy-400">
-              Blue is gross billing; the red segment is the portion returned to the
-              buyer as quality credits.
+              Blue is gross billed; red is the portion returned as quality credits.
             </p>
           </Card>
         </>
@@ -238,9 +235,9 @@ export default async function VendorsPage() {
 
       <p className="text-xs leading-relaxed text-navy-400">
         Vendor identities, coder references and chart contents are{" "}
-        <strong>synthetic demonstration data</strong>. No real patient information
-        exists anywhere in ChartLedger. The financial objects referenced on the
-        Billing and Quality Audits pages are real Stripe test-mode objects.
+        <strong>synthetic demonstration data</strong>. No patient information exists
+        anywhere in ChartLedger. Objects shown on Billing and Quality Audits are
+        real Stripe test-mode records.
       </p>
     </div>
   );
