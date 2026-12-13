@@ -45,7 +45,7 @@ So the invoice says *1,600 hours at $9.25*. It does not say:
 
 - how many charts were actually coded,
 - what each chart cost,
-- which charts needed a senior certified coder,
+- which charts needed a senior human reviewer,
 - which charts failed the buyer's quality audit,
 - how much rework the buyer paid for twice,
 - or which vendor delivered better value.
@@ -64,7 +64,7 @@ financial correction is applied in Stripe automatically — and never twice.
 | Coding outcome | Rate | Meaning |
 | --- | --- | --- |
 | Auto-coded | **$5.00** / chart | Coded end-to-end by the vendor's primary coder, no escalation |
-| Human review | **$8.00** / chart | Escalated to a senior certified coder (CPC) before release |
+| Human review | **$8.00** / chart | Escalated to a senior human reviewer before release |
 | Missing documentation | **$1.00** / chart | Could not be coded — returned to the provider, billed at the triage rate |
 
 ## 3. Target customer and business model

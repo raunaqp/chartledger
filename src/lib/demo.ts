@@ -127,7 +127,7 @@ export async function demoSample(): Promise<DemoChart[]> {
       spec.key === "auto_coded"
         ? "Coded end-to-end with no escalation — billed at the auto-coded rate"
         : spec.key === "human_review"
-          ? "Escalated to a senior certified coder before release"
+          ? "Escalated to a senior human reviewer before release"
           : "Could not be coded — returned to the provider, billed at the triage rate",
     );
     byOutcome.push(...rows);

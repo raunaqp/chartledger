@@ -38,7 +38,7 @@ export const OUTCOMES: Record<Outcome, OutcomeSpec> = {
     meterConfigKey: "meter_human_review",
     priceConfigKey: "price_human_review",
     description:
-      "Chart escalated to a senior certified coder (CPC) for review before release.",
+      "Chart escalated to a senior human reviewer before release.",
     accent: "#7c3aed",
     tint: "bg-violet-50 text-violet-700 ring-violet-200",
   },
