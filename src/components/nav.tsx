@@ -10,6 +10,7 @@ import {
   Building2,
   Settings2,
   Compass,
+  Sparkles,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
 
@@ -23,11 +24,14 @@ const ITEMS = [
   { href: "/settings", label: "Stripe Integration", icon: Settings2 },
 ];
 
-export function Nav() {
+export function Nav({ showIntake = false }: { showIntake?: boolean }) {
   const pathname = usePathname();
+  const items = showIntake
+    ? [...ITEMS, { href: "/intake", label: "AI Chart Intake", icon: Sparkles }]
+    : ITEMS;
   return (
     <nav className="flex gap-1 overflow-x-auto px-2 pb-2 lg:flex-col lg:overflow-visible lg:px-3 lg:pb-0">
-      {ITEMS.map(({ href, label, icon: Icon }) => {
+      {items.map(({ href, label, icon: Icon }) => {
         const active = pathname === href || pathname.startsWith(`${href}/`);
         return (
           <Link

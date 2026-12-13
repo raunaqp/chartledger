@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import Link from "next/link";
 import "./globals.css";
 import { Nav } from "@/components/nav";
+import { intakeEnabled } from "@/lib/intake-flag";
 import { SetupBanner } from "@/components/setup-banner";
 import { CUSTOMER_NAME } from "@/lib/pricing";
 import { Activity } from "lucide-react";
@@ -52,7 +53,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <div className="mx-auto flex max-w-[1400px] flex-col gap-6 px-3 py-5 lg:flex-row lg:px-5">
           <aside className="lg:w-60 lg:shrink-0">
             <div className="lg:sticky lg:top-20">
-              <Nav />
+              <Nav showIntake={intakeEnabled()} />
               <div className="mt-5 hidden rounded-xl border border-navy-200/70 bg-white p-4 lg:block">
                 <p className="text-[11px] font-semibold tracking-wide text-navy-500 uppercase">
                   Delivery
