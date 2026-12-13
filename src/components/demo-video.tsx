@@ -4,16 +4,22 @@ import { Card, Badge } from "@/components/ui/primitives";
  * The recorded product demo, played inline.
  *
  * The MP4 lives once, in `demo/` in this repository. It is served through the
- * jsDelivr CDN, which mirrors that same path — so the file is not duplicated
- * into `public/`. GitHub's own raw endpoint cannot be used here: it returns
+ * jsDelivr CDN, which mirrors that same path at a pinned commit — so the file
+ * is not duplicated into `public/`. GitHub's own raw endpoint cannot be used here: it returns
  * `content-type: application/octet-stream` with `X-Content-Type-Options:
  * nosniff`, so browsers refuse to treat it as video.
  *
  * Native controls, `preload="metadata"` and a poster frame: the 13 MB file is
  * only fetched when someone presses play, and it never autoplays.
  */
-const VIDEO_SRC =
-  "https://cdn.jsdelivr.net/gh/raunaqp/chartledger@main/demo/ChartLedger_Final_Demo.mp4";
+// Pinned to the commit whose tree holds the CURRENT cut of the video, not the
+// commit that first added one: d376811 introduced an earlier cut whose audio
+// and caption still said "certified coder", which 5eba0db replaced. Pinning
+// also upgrades jsDelivr's caching from 7 days to immutable/1 year.
+//
+// If the video is ever re-cut, bump this SHA to the new commit.
+const VIDEO_COMMIT = "5eba0db58acbbdd74ab0e6c728a6fb3693b99aa1";
+const VIDEO_SRC = `https://cdn.jsdelivr.net/gh/raunaqp/chartledger@${VIDEO_COMMIT}/demo/ChartLedger_Final_Demo.mp4`;
 
 export function DemoVideo() {
   return (
