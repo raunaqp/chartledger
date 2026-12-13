@@ -35,9 +35,19 @@ Open **Billing & Invoices**. Click **Sync usage to Stripe** if anything is pendi
 
 Point at the Stripe meter usage table — usage read *back out of* Stripe.
 
-### Step 4 · Generate the invoice (20s)
+### Step 4 · Generate the invoice (25s)
 
-Click **Generate Stripe invoice** → confirm.
+**Wait for the Stripe-computed preview on the right to show a non-zero amount**
+before clicking. Stripe aggregates meter events asynchronously — it takes
+20–60 seconds. Use the pause: point at the preview filling in.
+
+> "That's not our arithmetic — that's Stripe aggregating the meter events we
+> just sent and pricing them against the metered subscription."
+
+Then click **Generate Stripe invoice** → confirm.
+
+ChartLedger refuses to invoice while Stripe's own figure is still $0, so you
+cannot accidentally demo a $0 invoice.
 
 > "That closed the usage period on the Stripe subscription and finalized a real
 > invoice. There's the Stripe invoice id — open it in the dashboard."
@@ -73,6 +83,10 @@ Back to **Billing**, scroll to customer balance.
 ### Step 7 · Vendor performance (15s)
 
 Open **Vendor Performance**.
+
+Also worth pointing at on the Billing page: the **Stripe meter usage** table
+shows one fewer auto-coded chart than the local ledger count. That gap is the
+cancelled meter event from Scenario 1 — proof the usage never reached Stripe.
 
 > "The payoff. Cost per *processed* chart versus cost per *accepted* chart. The
 > cheapest vendor per chart isn't the cheapest vendor — once you price rework and

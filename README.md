@@ -72,6 +72,11 @@ local ledger preview, (2) Stripe's own computed upcoming invoice, (3) real
 finalized Stripe invoices. *Generate Stripe invoice* closes the usage period on
 the subscription and finalizes the invoice Stripe issues.
 
+Stripe aggregates meter events asynchronously (20–60 seconds). Invoicing is
+blocked until Stripe's own computed upcoming invoice is non-zero, and charts are
+never attributed to a $0 invoice — otherwise closing the period too early marks
+delivered charts as billed when Stripe charged nothing for them.
+
 **D · Quality audit and automatic credits** — Fail any processed chart:
 
 - *Not yet invoiced* → the chart is withdrawn from billable usage, and if its
@@ -191,6 +196,26 @@ See [`DEMO.md`](./DEMO.md).
 | `activity` | Ledger and reconciliation event log |
 
 ---
+
+## Verified against live Stripe test mode
+
+Confirmed end to end on 13 Dec 2026 against the deployed app:
+
+| Step | Result |
+| --- | --- |
+| Provisioning | customer, product, 3 meters, 3 metered prices, 1 subscription created |
+| Meter events | 40/40 accepted; Stripe aggregated to 31 / 8 / 1 = $220.00 |
+| Invoice | `in_…` finalized, paid, $220.00, 40 charts attributed |
+| Credit note (invoiced chart) | `cn_…` $5.00, applied to customer balance |
+| Duplicate credit | second attempt returned the original credit note; no second credit |
+| Pre-invoice failure | meter event cancelled in Stripe; no credit note created |
+| Webhook | `credit_note.created` received, signature verified, reconciled |
+| Unsigned webhook | rejected with HTTP 400 |
+
+Three API differences in version `2026-11-18.endive` were found against the live
+API and fixed: `billing_cycle_anchor` takes an object, credit notes require
+`amount` (not `credit_amount` alone), and Stripe idempotency keys are bound to
+the parameters they were first used with.
 
 ## Guarantees
 
