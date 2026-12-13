@@ -284,13 +284,72 @@ grey = synthetic record, amber = simulated locally.
 - **Mobile layout is built responsively but has not been verified on a physical
   device.**
 
-## AI-assisted Clinical Chart Intelligence
+## Product Roadmap: AI-assisted Clinical Chart Intelligence
 
-> **Implemented on branch `feature/ai-clinical-chart-extraction`.** The feature
-> is built, type-checks, builds and is exercised end to end — but **live model
-> execution is UNVERIFIED**: no `ANTHROPIC_API_KEY` was available on the build
-> machine, so no Claude model has ever produced output in this application. See
-> *What is verified, and what is not* below.
+> **Planned — under development. Not part of the current working demo.**
+>
+> Nothing in this section is implemented in the deployed application. Everything
+> described below is intended direction, not shipped behaviour.
+
+ChartLedger today starts at the *outcome*: a chart has already been coded, and
+the platform prices it, meters it in Stripe and reconciles quality failures
+against it. The next step is to move upstream, into the chart intake and coding
+workflow itself.
+
+### Intended workflow
+
+1. **Clinical document ingestion** — synthetic clinical charts in PDF and C-CDA
+   formats are uploaded into the platform.
+2. **AI-assisted extraction** — encounter context, diagnoses, procedures,
+   medications, laboratory findings and documentation gaps are extracted into a
+   structured representation.
+3. **Evidence-linked coding suggestions** — potential ICD-10-CM codes, each
+   carrying the source passage it came from, a confidence signal, and an
+   explicit distinction between information that is *documented* and information
+   that is *inferred*.
+4. **Human-in-the-loop review** — a qualified reviewer accepts, rejects or edits
+   each suggestion, with reviewer comments retained as an audit trail.
+5. **Outcome-linked billing** — only coding outcomes a reviewer has approved
+   enter the existing chart ledger, Stripe usage metering and quality
+   reconciliation. Extraction alone never bills a chart.
+
+### Intended demonstration
+
+> Synthetic chart upload → AI extraction → evidence-linked coding suggestions →
+> human approval → chart-level billing and quality reconciliation.
+
+### Disclaimers
+
+- This is a **roadmap item, not an implemented feature**.
+- **No real patient information or PHI** is used, stored or transmitted.
+  Synthetic charts only.
+  Synthetic charts only.
+- **AI suggestions are not authoritative coding decisions.** They are proposals
+  carrying evidence, not determinations.
+- **Human review is required** before any coding outcome is billable.
+- Any future workflow involving PHI requires an appropriately approved
+  environment and contractual safeguards (BAA, access controls, audit logging
+  and retention policy). The current application satisfies none of these and is
+  not suitable for PHI.
+
+> **Implementation status.** Stages 1–5 above are now implemented on the branch
+> `feature/ai-clinical-chart-extraction`, and live extraction has been verified
+> against the Anthropic API. That branch is **not merged and not deployed**, so
+> this remains absent from the working demo at
+> https://chartledger.vercel.app. See
+> *[AI Chart Intake — implemented on this branch](#ai-chart-intake--implemented-on-this-branch)*
+> for exactly what is verified and what is not.
+
+## AI Chart Intake — implemented on this branch
+
+> **Implemented on branch `feature/ai-clinical-chart-extraction`. Not merged,
+> not deployed, not production-ready.**
+>
+> Live extraction against the Anthropic API **has been verified** — a real
+> `claude-opus-5-5` run over a Synthea C-CDA record produced evidence-linked
+> coding suggestions, and a reviewer-approved outcome entered the chart ledger
+> without any Stripe call. See *What is verified, and what is not* below for
+> the parts that remain unverified.
 
 ChartLedger starts at the *outcome*: a chart has already been coded, and the
 platform prices it, meters it in Stripe and reconciles quality failures against
@@ -423,30 +482,59 @@ shown behind a red *"DEVELOPMENT FIXTURE — this is not AI output"* banner, and
 
 ### What is verified, and what is not
 
-Verified on 13 December 2026 against the live demo database (20/20 checks in
-[`scripts/ai-intake-e2e.sh`](./scripts/ai-intake-e2e.sh)): upload validation and
-all four rejection paths; C-CDA, PDF and plain-text ingestion; the key-absent
-refusal; schema-validated persistence; evidence re-matching; documentation gaps
-and ambiguities; reviewer accept/reject/edit/comment with their validation
-rules; persistence and the audit trail; outcome proposal; the approval preview
-producing a real chart draft and rolling back; fixture approval refused;
-duplicate-approval guards at both the application and the constraint level;
-`npx tsc --noEmit` and `npm run build`. The Anthropic client was proven to reach
-`POST /v1/messages` with a deliberately invalid key — the 401 was surfaced
-verbatim, recorded on the extraction row, and correctly not retried.
+**Live extraction — verified 13 December 2026, Stripe test mode throughout.**
 
-**Not verified:** no Claude model has run. The request body (model id,
-`output_config`, document block) has never been accepted by the live API, the
-schema has never been filled by a model, no real extraction result exists, and
-the committed (non-dry-run) approval has never been executed — only the
-identical code path under rollback.
+| | |
+| --- | --- |
+| Model | `claude-opus-5-5`, effort `high`, structured output |
+| Document | Synthea C-CDA R2.1, 9 addressable sections, SHA-256 recorded |
+| Result | 1 attempt · 3 ICD-10-CM suggestions · **3/3 evidence re-matched** · 10 documentation gaps · 3 ambiguities |
+| Restraint | 12 procedures and 10 immunizations in the source produced only 3 codes; absent fields came back empty rather than filled |
+| Review | accept / reject / edit exercised, persisted across a reload, 3 append-only audit rows |
+| Ledger | approval created one chart at Human review ($8.00), `billing_status: pending`, `meter_event_status: not_sent` |
+| Stripe | **no Stripe API call was made**; balance, credit notes, invoices and balance transactions all unchanged |
+
+A first live attempt failed with HTTP 400 *"The compiled grammar is too large"*
+(`req_011ChyVvyBeSWM1TyKTnTCdo`). That was a genuine schema defect, fixed by
+splitting extraction into two structured calls rather than by weakening the
+output contract.
+
+Also verified: 20/20 checks in
+[`scripts/ai-intake-e2e.sh`](./scripts/ai-intake-e2e.sh) — upload validation and
+all four rejection paths; C-CDA, PDF and plain-text ingestion; the key-absent
+refusal; schema-validated persistence; evidence re-matching; reviewer
+accept/reject/edit/comment with their validation rules; the audit trail; outcome
+proposal; approval preview producing a real chart draft and rolling back;
+fixture approval refused; duplicate-approval guards at both application and
+constraint level; `npx tsc --noEmit`; `npm run build`.
+
+**Not verified — read before trusting this feature**
+
+- **ICD-10-CM code-set validation is not implemented.** Codes are checked for
+  *shape* only (`J02.0`, `I10`). A well-formed code that does not exist in the
+  code set would pass. There is no lookup against a published ICD-10-CM release.
+- **Reviewer identity is not authenticated.** The reviewer name is typed into a
+  field. The audit trail attests to a *claimed* identity, not a verified one.
+  There is no login anywhere in this application.
+- **Retry-then-succeed is untested.** The retry classifier is exercised only on
+  the non-retryable path (a 401 was correctly not retried). No 429 or 5xx has
+  been observed, so recovery after a transient failure has never actually run.
+- **PDF evidence verification is limited.** ChartLedger re-matches quotes
+  against the stored text for C-CDA and plain-text documents. For PDFs it holds
+  no local transcript, so quotes return `unverifiable` and a reviewer must
+  comment before accepting one. There is no OCR, and a scanned, text-less PDF
+  will yield nothing.
+- Prompt caching is not used, there is no evaluation set for extraction quality,
+  and C-CDA parsing is regex-based over narrative blocks rather than a real XML
+  parse.
 
 ### Disclaimers
 
 - **AI suggestions are not authoritative coding decisions.** They are proposals
   carrying evidence, not determinations.
 - **Human review is required** before any coding outcome is billable.
-- **No real patient information or PHI** is used, stored or transmitted.
+- **Synthetic data only — no real patient information or PHI** is used, stored
+  or transmitted. Every chart is a Synthea synthetic record.
 - Any future workflow involving PHI requires an appropriately approved
   environment and contractual safeguards (BAA, access controls, audit logging
   and retention policy). This application satisfies none of these and is not
