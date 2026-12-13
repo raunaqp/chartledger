@@ -12,6 +12,7 @@ import {
   CircleCheck,
   Ban,
   LayoutDashboard,
+  Play,
 } from "lucide-react";
 import { Card, Badge, Mono } from "@/components/ui/primitives";
 import { Button } from "@/components/actions";
@@ -27,6 +28,7 @@ const STEP_TITLES = [
   "Quality audit",
   "Financial correction",
   "Vendor performance",
+  "The complete product",
 ];
 
 function usd(cents: number | null | undefined) {
@@ -760,6 +762,61 @@ export function GuidedDemo({
                 </ul>
               </RealStripe>
             ) : null}
+          </>
+        ) : null}
+
+        {step === 7 ? (
+          <>
+            <Prose>
+              <h2>You have seen the workflows. Now see the product.</h2>
+              <p>
+                This walkthrough demonstrates the individual workflows — how a
+                chart is priced, metered, invoiced and corrected — using real
+                Stripe objects you can inspect.
+              </p>
+              <p>
+                The recorded demo shows the <strong>complete product</strong> end
+                to end in one pass: a clinical document arriving, AI-assisted
+                extraction, evidence-linked coding suggestions, a human reviewer
+                accepting and editing them, and the approved outcome flowing into
+                outcome-based billing and financial reconciliation.
+              </p>
+            </Prose>
+            <Card className="p-6">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div className="max-w-xl">
+                  <p className="text-[11px] font-semibold tracking-wide text-accent-700 uppercase">
+                    Recorded product demo · 2 min 24 s
+                  </p>
+                  <h3 className="mt-1.5 text-[15px] font-semibold text-navy-950">
+                    Watch ChartLedger in action
+                  </h3>
+                  <p className="mt-1.5 text-[13px] leading-relaxed text-navy-600">
+                    AI-assisted clinical chart intelligence, human quality review
+                    and Stripe-powered outcome-based billing, working together.
+                  </p>
+                </div>
+                <Link
+                  href="/#watch"
+                  className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-accent-600 px-4 py-2.5 text-[13px] font-semibold text-white transition-colors hover:bg-accent-700"
+                >
+                  <Play className="size-4" />
+                  Play the full demo
+                </Link>
+              </div>
+              <p className="mt-4 border-t border-navy-100 pt-3 text-[12px] leading-relaxed text-navy-500">
+                AI Chart Intake appears in the video in a{" "}
+                <strong>controlled local environment</strong> and is disabled in
+                production. Everything else is the live deployment.
+              </p>
+            </Card>
+            <Card className="bg-navy-900 p-6 text-white">
+              <p className="text-[15px] leading-relaxed font-semibold">
+                &ldquo;We don&rsquo;t bill for hours. We bill for outcomes. And
+                when quality fails, the financial correction happens
+                automatically.&rdquo;
+              </p>
+            </Card>
           </>
         ) : null}
 

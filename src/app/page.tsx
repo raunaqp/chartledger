@@ -5,6 +5,7 @@ import { ledgerSummary } from "@/lib/ledger";
 import { one } from "@/lib/db";
 import { OUTCOME_LIST } from "@/lib/pricing";
 import { Card, Mono, Badge } from "@/components/ui/primitives";
+import { DemoVideo } from "@/components/demo-video";
 import { num, usd } from "@/lib/format";
 import type { InvoiceRecord } from "@/lib/types";
 import { Play, LayoutDashboard, Code2, CheckCircle2, Sparkles, ArrowUpRight } from "lucide-react";
@@ -113,6 +114,9 @@ export default async function LandingPage() {
           </span>
         </div>
       </section>
+
+      {/* ------------------------------------------------------- the video */}
+      <DemoVideo />
 
       {/* ------------------------------------------------------ live state */}
       {summary ? (
