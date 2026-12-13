@@ -230,6 +230,10 @@ deployed application:
 | Pre-invoice failure | meter event **cancelled** in Stripe; no credit note created |
 | Webhook | `credit_note.created` received, signature verified, reconciled to the ledger |
 | Unsigned webhook | rejected with **HTTP 400** |
+| Prepaid checkout ($50, test card) | session `cs_test_a0Ieb…` paid, bound to `cus_Vnhd…` |
+| Prepaid grant | one row, one balance transaction `cbtxn_1Um8Kg…` at `-5000` |
+| Prepaid replay (same event id, and new id with same session) | no second grant, balance unmoved |
+| Reconciliation | Stripe applies **−$68.00** (−$18 quality + −$50 prepaid) to a $26.00 subtotal → amount due **$0.00** |
 
 Three API differences in version `2026-11-18.endive` were found against the live
 API and fixed: `billing_cycle_anchor` takes an object, credit notes require
@@ -255,13 +259,13 @@ grey = synthetic record, amber = simulated locally.
 
 ## 9. Known limitations
 
-- **Prepaid credit purchase is not proven end to end.** ChartLedger creates a
-  real Checkout Session bound to its customer, and the webhook grant path is
-  guarded and tested (signature failure, unsigned request, unpaid session,
-  non-ChartLedger session, replayed event — all correctly refuse to grant). The
-  *paid* path has not been exercised, because completing Stripe's hosted
-  Checkout requires entering card details on `checkout.stripe.com`. Until a
-  purchase is completed by a person, the prepaid balance reads $0.00.
+- **Prepaid credit purchase is verified end to end** (13 Dec 2026, test mode):
+  a $50 Checkout Session bound to the ChartLedger customer was paid, the
+  `checkout.session.completed` webhook was signature-verified, exactly one
+  grant was recorded, and a `-5000` customer balance transaction was created.
+  Replaying the event — both with the same event id and with a new event id
+  carrying the same session — produced no second grant and did not move the
+  balance.
 - **Stripe test clocks are not implemented.** Invoicing closes the real
   subscription period instead of advancing a simulated clock.
 - **No authentication.** Anyone with the URL can process charts and generate
