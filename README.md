@@ -277,6 +277,53 @@ grey = synthetic record, amber = simulated locally.
 - **Mobile layout is built responsively but has not been verified on a physical
   device.**
 
+## Product Roadmap: AI-assisted Clinical Chart Intelligence
+
+> **Planned — under development. Not part of the current working demo.**
+>
+> Nothing in this section is implemented in the deployed application. Everything
+> described below is intended direction, not shipped behaviour.
+
+ChartLedger today starts at the *outcome*: a chart has already been coded, and
+the platform prices it, meters it in Stripe and reconciles quality failures
+against it. The next step is to move upstream, into the chart intake and coding
+workflow itself.
+
+### Intended workflow
+
+1. **Clinical document ingestion** — synthetic clinical charts in PDF and C-CDA
+   formats are uploaded into the platform.
+2. **AI-assisted extraction** — encounter context, diagnoses, procedures,
+   medications, laboratory findings and documentation gaps are extracted into a
+   structured representation.
+3. **Evidence-linked coding suggestions** — potential ICD-10-CM codes, each
+   carrying the source passage it came from, a confidence signal, and an
+   explicit distinction between information that is *documented* and information
+   that is *inferred*.
+4. **Human-in-the-loop review** — a qualified reviewer accepts, rejects or edits
+   each suggestion, with reviewer comments retained as an audit trail.
+5. **Outcome-linked billing** — only coding outcomes a reviewer has approved
+   enter the existing chart ledger, Stripe usage metering and quality
+   reconciliation. Extraction alone never bills a chart.
+
+### Intended demonstration
+
+> Synthetic chart upload → AI extraction → evidence-linked coding suggestions →
+> human approval → chart-level billing and quality reconciliation.
+
+### Disclaimers
+
+- This is a **roadmap item, not an implemented feature**.
+- **No real patient information or PHI** is used, stored or transmitted.
+  Synthetic charts only.
+- **AI suggestions are not authoritative coding decisions.** They are proposals
+  carrying evidence, not determinations.
+- **Human review is required** before any coding outcome is billable.
+- Any future workflow involving PHI requires an appropriately approved
+  environment and contractual safeguards (BAA, access controls, audit logging
+  and retention policy). The current application satisfies none of these and is
+  not suitable for PHI.
+
 ## 10. Guarantees
 
 - No chart is billed twice — meter event identifiers derive from the chart id.

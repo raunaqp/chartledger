@@ -7,11 +7,13 @@ import { OUTCOME_LIST } from "@/lib/pricing";
 import { Card, Mono, Badge } from "@/components/ui/primitives";
 import { num, usd } from "@/lib/format";
 import type { InvoiceRecord } from "@/lib/types";
-import { Play, LayoutDashboard, Code2, CheckCircle2 } from "lucide-react";
+import { Play, LayoutDashboard, Code2, CheckCircle2, Sparkles, ArrowUpRight } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
 const REPO = "https://github.com/raunaqp/chartledger";
+const ROADMAP =
+  "https://github.com/raunaqp/chartledger#product-roadmap-ai-assisted-clinical-chart-intelligence";
 
 const HOW_IT_WORKS = [
   {
@@ -175,6 +177,43 @@ export default async function LandingPage() {
             {OUTCOME_LIST.map(
               (o) => `${o.label} $${(o.unitAmountCents / 100).toFixed(2)}`,
             ).join(" · ")}
+          </p>
+        </Card>
+      </section>
+
+      {/* ------------------------------------------------------- roadmap */}
+      <section>
+        <Card className="p-5">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="max-w-2xl">
+              <div className="flex flex-wrap items-center gap-2">
+                <Sparkles className="size-4 text-accent-600" />
+                <h2 className="text-[15px] font-semibold tracking-tight text-navy-950">
+                  Coming next: AI-assisted clinical chart intelligence
+                </h2>
+                <Badge tone="slate">Planned · under development</Badge>
+              </div>
+              <p className="mt-2 text-[13px] leading-relaxed text-navy-600">
+                Moving upstream from financial reconciliation into chart intake:
+                synthetic chart ingestion, AI-assisted extraction, evidence-linked
+                ICD-10-CM suggestions, and human review — with only reviewer-approved
+                outcomes entering the billing workflow described above.
+              </p>
+            </div>
+            <a
+              href={ROADMAP}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-white px-3 py-2 text-[13px] font-semibold text-navy-700 ring-1 ring-navy-200 ring-inset transition-colors hover:bg-navy-50"
+            >
+              Read the roadmap
+              <ArrowUpRight className="size-3.5" />
+            </a>
+          </div>
+          <p className="mt-3 text-[11.5px] text-navy-400">
+            Not part of the current working demo. Synthetic charts only — no patient
+            information. AI suggestions are proposals, never authoritative coding
+            decisions, and human review is required before a chart is billable.
           </p>
         </Card>
       </section>
