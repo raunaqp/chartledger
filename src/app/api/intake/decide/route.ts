@@ -1,5 +1,6 @@
 import { recordDecision, reviewState, type DecisionInput } from "@/lib/review";
 import { outcomeSpec } from "@/lib/pricing";
+import { intakeGateResponse } from "@/lib/intake-guard";
 import { ok, fail, body } from "@/lib/api";
 
 export const runtime = "nodejs";
@@ -9,6 +10,9 @@ const ACTIONS = new Set(["accept", "reject", "edit", "comment"]);
 
 /** Records one reviewer decision on one suggestion, with its audit trail. */
 export async function POST(req: Request) {
+  const gate = intakeGateResponse();
+  if (gate) return gate;
+
   try {
     const input = await body<DecisionInput>(req);
     const suggestionId = Number(input.suggestionId);

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { intakeEnabled } from "@/lib/intake-flag";
 import { notFound } from "next/navigation";
 import { ArrowLeft, FlaskConical, Sparkles } from "lucide-react";
 import {
@@ -28,6 +29,9 @@ export const dynamic = "force-dynamic";
 export default async function IntakeDocumentPage(
   props: PageProps<"/intake/[id]">,
 ) {
+  // Release gate: a disabled deployment must not reveal this interface.
+  if (!intakeEnabled()) notFound();
+
   const { id } = await props.params;
   const state = await reviewState(id);
   if (!state) notFound();

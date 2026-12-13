@@ -1,6 +1,7 @@
 import { listReviewEvents, reviewState } from "@/lib/review";
 import { listExtractions } from "@/lib/extraction";
 import { anthropicReport } from "@/lib/anthropic";
+import { intakeGateResponse } from "@/lib/intake-guard";
 import { ok, fail } from "@/lib/api";
 
 export const runtime = "nodejs";
@@ -11,6 +12,9 @@ export const dynamic = "force-dynamic";
  * and the Anthropic key are never included.
  */
 export async function GET(req: Request) {
+  const gate = intakeGateResponse();
+  if (gate) return gate;
+
   try {
     const documentId = new URL(req.url).searchParams.get("documentId");
     if (!documentId) return fail(new Error("documentId is required."), 400);

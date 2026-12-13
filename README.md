@@ -480,6 +480,35 @@ API key. It is labelled a fixture in the code, stored with `is_fixture = true`,
 shown behind a red *"DEVELOPMENT FIXTURE — this is not AI output"* banner, and
 **refused by approval** — it can never become a billable chart.
 
+### Enabling intake for a controlled demo
+
+AI Chart Intake is an **unauthenticated upload surface that spends Anthropic
+credit**, so it is gated server-side and **disabled in production by default**.
+
+| Environment | `INTAKE_ENABLED` | Result |
+| --- | --- | --- |
+| development | unset | enabled |
+| production | unset | **disabled** |
+| any | `true` | enabled |
+| any | `false` | disabled |
+
+When the gate is closed, `/intake`, `/intake/[id]` and every `/api/intake/*`
+route return **404** — not a redirect and not a disabled-looking page. A direct
+URL reveals no upload or extraction interface, and the navigation item is absent.
+Hiding the nav item is not the control; the 404 is.
+
+To open it deliberately for a demo:
+
+```bash
+vercel env add INTAKE_ENABLED production     # value: true
+vercel deploy --prod
+```
+
+To close it again, set the value to `false` (or remove it) and redeploy.
+`INTAKE_ENABLED` is read on the server only — it is never `NEXT_PUBLIC_`, never
+reaches the browser, and is not a credential. Billing, audit, Stripe and webhook
+routes are untouched by the gate.
+
 ### What is verified, and what is not
 
 **Live extraction — verified 13 December 2026, Stripe test mode throughout.**

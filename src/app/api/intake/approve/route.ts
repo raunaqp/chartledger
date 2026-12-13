@@ -1,5 +1,6 @@
 import { approveOutcome } from "@/lib/review";
 import { outcomeSpec } from "@/lib/pricing";
+import { intakeGateResponse } from "@/lib/intake-guard";
 import { ok, fail, body } from "@/lib/api";
 import type { Outcome } from "@/lib/types";
 
@@ -19,6 +20,9 @@ export const dynamic = "force-dynamic";
  * back, so an approval can be previewed without touching the ledger.
  */
 export async function POST(req: Request) {
+  const gate = intakeGateResponse();
+  if (gate) return gate;
+
   try {
     const input = await body<{
       documentId: string;

@@ -1,5 +1,6 @@
 import { runExtraction } from "@/lib/extraction";
 import { anthropicReport } from "@/lib/anthropic";
+import { intakeGateResponse } from "@/lib/intake-guard";
 import { ok, fail, body } from "@/lib/api";
 
 export const runtime = "nodejs";
@@ -13,6 +14,9 @@ export const maxDuration = 300;
  * bills nothing — only reviewer approval reaches the chart ledger.
  */
 export async function POST(req: Request) {
+  const gate = intakeGateResponse();
+  if (gate) return gate;
+
   try {
     const { documentId } = await body<{ documentId: string }>(req);
     if (!documentId) return fail(new Error("documentId is required."), 400);

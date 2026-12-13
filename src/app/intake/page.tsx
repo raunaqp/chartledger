@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
+import { intakeEnabled } from "@/lib/intake-flag";
 import { FileText, KeyRound } from "lucide-react";
 import {
   Badge,
@@ -21,6 +23,9 @@ import { dateTime, num } from "@/lib/format";
 export const dynamic = "force-dynamic";
 
 export default async function IntakePage() {
+  // Release gate: a disabled deployment must not reveal this interface.
+  if (!intakeEnabled()) notFound();
+
   const [documents, ai] = await Promise.all([
     listDocumentsWithState(50),
     Promise.resolve(anthropicReport()),

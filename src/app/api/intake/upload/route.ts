@@ -1,4 +1,5 @@
 import { MAX_UPLOAD_BYTES, UploadRejected, storeDocument } from "@/lib/intake";
+import { intakeGateResponse } from "@/lib/intake-guard";
 import { ok, fail } from "@/lib/api";
 
 export const runtime = "nodejs";
@@ -10,6 +11,9 @@ export const maxDuration = 60;
  * no model is called and nothing is billed by an upload.
  */
 export async function POST(req: Request) {
+  const gate = intakeGateResponse();
+  if (gate) return gate;
+
   try {
     const contentType = req.headers.get("content-type") ?? "";
     if (!contentType.includes("multipart/form-data")) {
