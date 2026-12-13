@@ -220,6 +220,19 @@ export async function generateInvoice(): Promise<GenerateInvoiceResult> {
     );
   }
 
+  // Stripe aggregates meter events asynchronously. Closing the period before
+  // that lands produces a $0 invoice, so require Stripe's own computed figure
+  // to be non-zero first rather than guessing from the local ledger.
+  const pre = await stripe().invoices.createPreview({
+    customer: customerId,
+    subscription: subscriptionId,
+  });
+  if ((pre.total ?? 0) <= 0) {
+    throw new Error(
+      "Stripe has not aggregated the submitted usage into billable amounts yet — its upcoming invoice is still $0. Meter events can take up to a minute to aggregate. Wait until the Stripe-computed upcoming invoice on this page shows a non-zero amount, then generate the invoice.",
+    );
+  }
+
   const before = Math.floor(Date.now() / 1000) - 5;
 
   await stripe().subscriptions.update(subscriptionId, {
@@ -254,6 +267,20 @@ export async function generateInvoice(): Promise<GenerateInvoiceResult> {
       await persistInvoice(invoice, 0);
       throw new Error(`Invoice ${invoice.id} created but could not be finalized: ${describeStripeError(err)}`);
     }
+  }
+
+  // Never attribute delivered charts to an invoice that billed nothing: that
+  // would mark them settled while Stripe charged $0 for them.
+  if ((invoice.total ?? 0) === 0) {
+    await persistInvoice(invoice, 0);
+    await logActivity(
+      "invoice",
+      `Stripe invoice ${invoice.id} closed the period with a $0 total — no charts were attributed to it`,
+      invoice.id,
+    );
+    throw new Error(
+      `Stripe closed the period and issued invoice ${invoice.id}, but its total is $0, so no charts were attributed to it and nothing is marked as billed. This happens when the period being closed contained no aggregated usage. The usage is still recorded against the subscription's new period — check the Stripe-computed upcoming invoice above, then generate again once it shows a non-zero amount.`,
+    );
   }
 
   const attached = await query<{ id: string }>(
@@ -362,9 +389,14 @@ export interface MeterUsageRow {
 export async function stripeMeterUsage(): Promise<MeterUsageRow[]> {
   const customerId = await getConfig("customer_id");
   const out: MeterUsageRow[] = [];
-  const now = Math.floor(Date.now() / 1000);
+  // Stripe requires both bounds to sit on UTC day boundaries when the grouping
+  // window is "day", so round the window outwards rather than using "now".
+  const today = new Date();
   const startOfMonth = Math.floor(
-    Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1) / 1000,
+    Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1) / 1000,
+  );
+  const now = Math.floor(
+    Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() + 1) / 1000,
   );
   for (const spec of OUTCOME_LIST) {
     const meterId = await getConfig(spec.meterConfigKey);

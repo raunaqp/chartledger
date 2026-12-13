@@ -1,3 +1,4 @@
+import type Stripe from "stripe";
 import { stripe, describeStripeError } from "./stripe";
 import { query, one, logActivity, transaction } from "./db";
 import { getChart } from "./ledger";
@@ -258,24 +259,42 @@ export async function failChart(
     );
   }
 
+  // `amount` is the total of the credit note. For an invoice that is already
+  // paid, the amount must also be allocated: `credit_amount` puts it on the
+  // customer balance, where Stripe applies it to the next invoice. For an open
+  // invoice, Stripe reduces that invoice's amount due directly.
+  const createParams: Stripe.CreditNoteCreateParams = {
+    invoice: invoiceId,
+    amount: creditable,
+    reason: "product_unsatisfactory",
+    memo: `ChartLedger quality audit failure · ${chart.id} · ${reason.trim()}`,
+    metadata: {
+      chartledger_chart_id: chart.id,
+      chartledger_credit_key: creditKey,
+      chartledger_vendor_id: chart.vendor_id,
+      chartledger_outcome: chart.outcome,
+    },
+  };
+  if (invoice.status === "paid") {
+    createParams.credit_amount = creditable;
+  }
+
+  // Two layers, each doing its own job:
+  //  - the unique `credit_key` column plus the pre-flight check above are the
+  //    business guard: one chart audit can only ever produce one credit;
+  //  - this Stripe idempotency key is the network guard: an identical replayed
+  //    request returns the original credit note instead of issuing a second.
+  // The key is scoped to the request's material parameters, so a legitimately
+  // different request (different invoice, amount or allocation) is not refused
+  // by Stripe for reusing a key with changed parameters.
+  const idempotencyKey = `${creditKey}:${invoiceId}:${creditable}:${
+    invoice.status === "paid" ? "balance" : "amount_due"
+  }`;
+
   try {
-    const creditNote = await stripe().creditNotes.create(
-      {
-        invoice: invoiceId,
-        credit_amount: creditable,
-        reason: "product_unsatisfactory",
-        memo: `ChartLedger quality audit failure · ${chart.id} · ${reason.trim()}`,
-        metadata: {
-          chartledger_chart_id: chart.id,
-          chartledger_credit_key: creditKey,
-          chartledger_vendor_id: chart.vendor_id,
-          chartledger_outcome: chart.outcome,
-        },
-      },
-      // Stripe-side guard: a replayed request returns the original credit note
-      // instead of issuing a second one.
-      { idempotencyKey: creditKey },
-    );
+    const creditNote = await stripe().creditNotes.create(createParams, {
+      idempotencyKey,
+    });
 
     await transaction(async (client) => {
       await client.query(
@@ -311,7 +330,11 @@ export async function failChart(
       meterAdjustmentApplied: false,
       invoiceId,
       alreadyCorrected: false,
-      message: `Stripe credit note ${creditNote.id} created for $${(creditable / 100).toFixed(2)} against invoice ${invoiceId}. The credit is applied to the customer balance and offsets the next invoice.`,
+      message: `Stripe credit note ${creditNote.id} created for $${(creditable / 100).toFixed(2)} against invoice ${invoiceId}. ${
+        invoice.status === "paid"
+          ? "The credit is applied to the customer balance and offsets the next Stripe invoice."
+          : "Stripe reduced the amount due on that open invoice by the credited amount."
+      }`,
     };
   } catch (err) {
     const message = describeStripeError(err);
