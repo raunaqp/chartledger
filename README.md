@@ -7,6 +7,8 @@ operations, built on Stripe Billing.
 
 **Live demo:** https://chartledger.vercel.app · **Guided walkthrough:** https://chartledger.vercel.app/demo
 
+**Recorded demo:** [`demo/ChartLedger_Demo.mp4`](./demo/ChartLedger_Demo.mp4) — 107s, 1080p, narrated. Script in [`demo/voiceover.md`](./demo/voiceover.md).
+
 > ⚠️ **This is a Stripe test-mode hackathon demonstration, not a production
 > healthcare billing deployment.** All chart records, patient references,
 > vendors and coder identifiers are synthetic. No protected health information
