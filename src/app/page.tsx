@@ -5,10 +5,9 @@ import { ledgerSummary } from "@/lib/ledger";
 import { one } from "@/lib/db";
 import { OUTCOME_LIST } from "@/lib/pricing";
 import { Card, Mono, Badge } from "@/components/ui/primitives";
-import { DemoVideo } from "@/components/demo-video";
 import { num, usd } from "@/lib/format";
 import type { InvoiceRecord } from "@/lib/types";
-import { Play, LayoutDashboard, Code2, CheckCircle2, Sparkles, ArrowUpRight } from "lucide-react";
+import { Play, LayoutDashboard, Code2, CheckCircle2, Sparkles, ArrowUpRight, PlayCircle } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -100,6 +99,13 @@ export default async function LandingPage() {
             <LayoutDashboard className="size-4" />
             Explore dashboard
           </Link>
+          <Link
+            href="/product-demo"
+            className="inline-flex items-center gap-2 px-1 py-2.5 text-[13px] font-semibold text-navy-500 transition-colors hover:text-navy-900"
+          >
+            <PlayCircle className="size-4" />
+            Watch the demo
+          </Link>
           <a
             href={REPO}
             target="_blank"
@@ -114,9 +120,6 @@ export default async function LandingPage() {
           </span>
         </div>
       </section>
-
-      {/* ------------------------------------------------------- the video */}
-      <DemoVideo />
 
       {/* ------------------------------------------------------ live state */}
       {summary ? (

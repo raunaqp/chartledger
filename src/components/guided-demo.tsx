@@ -797,7 +797,7 @@ export function GuidedDemo({
                   </p>
                 </div>
                 <Link
-                  href="/#watch"
+                  href="/product-demo"
                   className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-accent-600 px-4 py-2.5 text-[13px] font-semibold text-white transition-colors hover:bg-accent-700"
                 >
                   <Play className="size-4" />

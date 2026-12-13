@@ -11,10 +11,12 @@ import {
   Settings2,
   Compass,
   Sparkles,
+  PlayCircle,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
 
 const ITEMS = [
+  { href: "/product-demo", label: "Product Demo", icon: PlayCircle },
   { href: "/demo", label: "Guided Demo", icon: Compass },
   { href: "/overview", label: "Overview", icon: LayoutDashboard },
   { href: "/charts", label: "Charts", icon: FileStack },
