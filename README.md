@@ -108,6 +108,11 @@ There is no authentication — this is a demonstration build.
 | `src/lib/seed.ts` | The seeded demonstration workload (clearly labelled, never sent to Stripe) |
 | `src/lib/demo.ts` | Read-only data for the guided demo — cannot mutate Stripe |
 | `src/app/api/webhooks/stripe/route.ts` | Signature-verified, idempotent webhook handler |
+| `src/lib/anthropic.ts` | Server-side Anthropic client, model id, retry classification |
+| `src/lib/intake.ts` | Synthetic chart ingestion, `[S#]` sectioning, evidence re-matching, `ai_*` schema |
+| `src/lib/extraction.ts` | Extraction schema, prompt, model call, validation, persistence |
+| `src/lib/extraction-fixture.ts` | Labelled development fixture — never AI output, never billable |
+| `src/lib/review.ts` | Reviewer decisions, audit trail, outcome proposal, the one gate into the ledger |
 
 **Database schema**
 
@@ -120,6 +125,7 @@ There is no authentication — this is a demonstration build.
 | `vendors` | India-based delivery partners |
 | `config` | Provisioned Stripe object ids |
 | `activity` | Ledger and reconciliation event log |
+| `ai_documents`, `ai_extractions`, `ai_suggestions`, `ai_reviews`, `ai_approvals` | AI chart intake — see *AI-assisted Clinical Chart Intelligence* below |
 
 ## 5. Exactly how Stripe is used
 
@@ -197,6 +203,7 @@ npm run dev
 | `DATABASE_URL` | Postgres connection string for the chart ledger |
 | `STRIPE_SECRET_KEY` | Stripe **test mode** secret key (`sk_test_…`) |
 | `STRIPE_WEBHOOK_SECRET` | Signing secret for `/api/webhooks/stripe` |
+| `ANTHROPIC_API_KEY` | Anthropic key for AI chart extraction. Server-side only. Without it, extraction is disabled and the UI says so. |
 
 Then:
 
@@ -277,52 +284,173 @@ grey = synthetic record, amber = simulated locally.
 - **Mobile layout is built responsively but has not been verified on a physical
   device.**
 
-## Product Roadmap: AI-assisted Clinical Chart Intelligence
+## AI-assisted Clinical Chart Intelligence
 
-> **Planned — under development. Not part of the current working demo.**
->
-> Nothing in this section is implemented in the deployed application. Everything
-> described below is intended direction, not shipped behaviour.
+> **Implemented on branch `feature/ai-clinical-chart-extraction`.** The feature
+> is built, type-checks, builds and is exercised end to end — but **live model
+> execution is UNVERIFIED**: no `ANTHROPIC_API_KEY` was available on the build
+> machine, so no Claude model has ever produced output in this application. See
+> *What is verified, and what is not* below.
 
-ChartLedger today starts at the *outcome*: a chart has already been coded, and
-the platform prices it, meters it in Stripe and reconciles quality failures
-against it. The next step is to move upstream, into the chart intake and coding
+ChartLedger starts at the *outcome*: a chart has already been coded, and the
+platform prices it, meters it in Stripe and reconciles quality failures against
+it. **AI Chart Intake** moves upstream, into the chart intake and coding
 workflow itself.
 
-### Intended workflow
+```
+ Synthetic chart uploaded      (C-CDA XML · PDF · plain-text note)
+   └─> parsed into [S#] sections, hashed, stored in ai_documents
+        └─> Anthropic API, server-side        (claude-opus-5-5, effort high)
+             └─> structured output validated against a schema
+                  └─> every quote re-matched against the stored document
+                       └─> ai_extractions + ai_suggestions
+                            └─> human review: accept / reject / edit / comment
+                                 └─> ai_reviews  (append-only audit trail)
+                                      └─> reviewer approval
+                                           └─> ONE charts row, ONE ai_approvals row
+                                                └─> existing ledger, pricing, Stripe metering
+```
 
-1. **Clinical document ingestion** — synthetic clinical charts in PDF and C-CDA
-   formats are uploaded into the platform.
-2. **AI-assisted extraction** — encounter context, diagnoses, procedures,
-   medications, laboratory findings and documentation gaps are extracted into a
-   structured representation.
-3. **Evidence-linked coding suggestions** — potential ICD-10-CM codes, each
-   carrying the source passage it came from, a confidence signal, and an
-   explicit distinction between information that is *documented* and information
-   that is *inferred*.
-4. **Human-in-the-loop review** — a qualified reviewer accepts, rejects or edits
-   each suggestion, with reviewer comments retained as an audit trail.
-5. **Outcome-linked billing** — only coding outcomes a reviewer has approved
-   enter the existing chart ledger, Stripe usage metering and quality
-   reconciliation. Extraction alone never bills a chart.
+### The workflow
 
-### Intended demonstration
+1. **Clinical document ingestion** — a synthetic chart is uploaded at
+   `/intake`. C-CDA XML is parsed into its narrative sections, a plain-text note
+   is split on its headings, and a PDF is passed to the model as a native
+   document block. Each section gets a stable `[S#]` marker the model is told to
+   cite. Uploading extracts nothing and bills nothing.
+2. **AI-assisted extraction** — `src/lib/extraction.ts` calls the Anthropic
+   Messages API server-side and returns encounter details, history of present
+   illness, relevant medical history, diagnoses and symptoms, procedures,
+   medications, laboratory findings, documentation gaps and
+   ambiguities/conflicts, as schema-validated structured output.
+3. **Evidence-linked coding suggestions** — every ICD-10-CM suggestion carries
+   its proposed code, description, the verbatim supporting passage, the source
+   location, a confidence signal, whether it is **documented** or **inferred**,
+   any ambiguity, and what evidence is missing. ChartLedger then re-matches each
+   quote against the stored document itself and records whether it was
+   **verified**, **not found**, or **not locally verifiable** (PDF sources).
+4. **Human-in-the-loop review** — `/intake/<id>` shows the extraction, the
+   source evidence per suggestion, and the document text the model was given. A
+   named reviewer accepts, rejects or edits each suggestion with comments.
+   Every decision is appended to `ai_reviews`.
+5. **Outcome-linked billing** — only a reviewer-approved outcome enters the
+   chart ledger, at the existing rates (auto-coded $5.00, human review $8.00,
+   missing documentation $1.00). Extraction alone never bills anything.
 
-> Synthetic chart upload → AI extraction → evidence-linked coding suggestions →
-> human approval → chart-level billing and quality reconciliation.
+### Evidence or nothing
+
+The extraction prompt forbids proposing a code without a quotable passage, and
+the code enforces it: a suggestion that arrives with no supporting text is
+discarded with a reason rather than stored. Absence of evidence surfaces as a
+**documentation gap**, never as a guess. A reviewer cannot accept a suggestion
+whose quote ChartLedger could not find in the document without recording why.
+
+### How the outcome is priced
+
+ChartLedger proposes the outcome from the review state, with its reasoning
+shown, and the reviewer may override it:
+
+| Review state | Proposed outcome |
+| --- | --- |
+| No code survived review | **Missing documentation** — $1.00 |
+| Any code edited, inferred, below 75% confidence, carrying unmatched evidence, or any outstanding gap or ambiguity | **Human review** — $8.00 |
+| Every code accepted as proposed, each with evidence matched to the document, no gaps or ambiguities outstanding | **Auto-coded** — $5.00 |
+
+### Billed once, or not at all
+
+- `ai_approvals.document_id` is the **primary key**, so one document can only
+  ever produce one chart. A second approval returns the first chart id and
+  bills nothing again.
+- `ai_approvals.chart_id` is **unique**.
+- Once a document is approved, its suggestions are frozen and re-extraction is
+  refused, so the ledger and the extraction can never disagree.
+- Approval makes **no Stripe call**. The chart lands as
+  `billing_status = 'pending'` / `meter_event_status = 'not_sent'` — ledger
+  first, Stripe second, exactly as for every other chart. The existing,
+  operator-initiated **Sync usage to Stripe** is what submits the meter event,
+  whose identifier derives from the chart id and so cannot double-bill.
+- A **fixture** extraction (below) is refused by approval outright.
+
+### New tables
+
+Extraction results and reviewer decisions live in their own tables and never
+modify the original chart record.
+
+| Table | Purpose |
+| --- | --- |
+| `ai_documents` | The uploaded synthetic chart: format, title, SHA-256, `[S#]` sections, source attribution |
+| `ai_extractions` | One row per extraction attempt: status, model, attempts, token usage, latency, validated payload, `is_fixture` |
+| `ai_suggestions` | One row per ICD-10-CM suggestion with its evidence, verification result, and the reviewer's decision |
+| `ai_reviews` | Append-only audit trail of every accept, reject, edit, comment, preview and approval |
+| `ai_approvals` | One row per approved document — the duplicate-billing guard |
+
+### Synthetic data only
+
+Charts are **Synthea™** synthetic patient records (Apache-2.0, © The MITRE
+Corporation). Three sample C-CDA documents ship in
+[`synthetic-charts/`](./synthetic-charts) with full attribution and the licence
+text. Real patient data, de-identified records and **MIMIC-IV** must never be
+used. A non-dismissible synthetic-data-only disclosure appears on every intake
+screen.
+
+### Anthropic integration
+
+| | |
+| --- | --- |
+| SDK | `@anthropic-ai/sdk` 1.20.0 |
+| Model | `claude-opus-5-5` |
+| Effort | `high` (`output_config.effort`) |
+| Thinking | adaptive (the model default — not configured) |
+| Output | structured output via `output_config.format` + `zodOutputFormat` |
+| Transport | streaming (`messages.stream` → `finalMessage()`), `max_tokens` 32,000 |
+| Retries | 3 attempts, quadratic backoff, **transient failures only** (429, 408/409, 5xx, connection) — 4xx is never retried |
+| Key | `ANTHROPIC_API_KEY`, read in `src/lib/env.ts`, used only in `src/lib/anthropic.ts`. Never serialised into a page, a response body or a client component. |
+
+A response that fails schema validation, hits the output-token ceiling, or is
+refused is **discarded**, not stored. The failure is written to the extraction
+row and surfaced verbatim in the UI.
+
+**When the key is absent, extraction is disabled and the UI says so.** It does
+not substitute invented output.
+
+### The development fixture
+
+`src/lib/extraction-fixture.ts` assembles an extraction from the uploaded
+document by string matching so the review interface can be exercised without an
+API key. It is labelled a fixture in the code, stored with `is_fixture = true`,
+shown behind a red *"DEVELOPMENT FIXTURE — this is not AI output"* banner, and
+**refused by approval** — it can never become a billable chart.
+
+### What is verified, and what is not
+
+Verified on 13 December 2026 against the live demo database (20/20 checks in
+[`scripts/ai-intake-e2e.sh`](./scripts/ai-intake-e2e.sh)): upload validation and
+all four rejection paths; C-CDA, PDF and plain-text ingestion; the key-absent
+refusal; schema-validated persistence; evidence re-matching; documentation gaps
+and ambiguities; reviewer accept/reject/edit/comment with their validation
+rules; persistence and the audit trail; outcome proposal; the approval preview
+producing a real chart draft and rolling back; fixture approval refused;
+duplicate-approval guards at both the application and the constraint level;
+`npx tsc --noEmit` and `npm run build`. The Anthropic client was proven to reach
+`POST /v1/messages` with a deliberately invalid key — the 401 was surfaced
+verbatim, recorded on the extraction row, and correctly not retried.
+
+**Not verified:** no Claude model has run. The request body (model id,
+`output_config`, document block) has never been accepted by the live API, the
+schema has never been filled by a model, no real extraction result exists, and
+the committed (non-dry-run) approval has never been executed — only the
+identical code path under rollback.
 
 ### Disclaimers
 
-- This is a **roadmap item, not an implemented feature**.
-- **No real patient information or PHI** is used, stored or transmitted.
-  Synthetic charts only.
 - **AI suggestions are not authoritative coding decisions.** They are proposals
   carrying evidence, not determinations.
 - **Human review is required** before any coding outcome is billable.
+- **No real patient information or PHI** is used, stored or transmitted.
 - Any future workflow involving PHI requires an appropriately approved
   environment and contractual safeguards (BAA, access controls, audit logging
-  and retention policy). The current application satisfies none of these and is
-  not suitable for PHI.
+  and retention policy). This application satisfies none of these and is not
+  suitable for PHI.
 
 ## 10. Guarantees
 

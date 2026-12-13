@@ -10,12 +10,14 @@ import {
   Building2,
   Settings2,
   Compass,
+  Sparkles,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
 
 const ITEMS = [
   { href: "/demo", label: "Guided Demo", icon: Compass },
   { href: "/overview", label: "Overview", icon: LayoutDashboard },
+  { href: "/intake", label: "AI Chart Intake", icon: Sparkles },
   { href: "/charts", label: "Charts", icon: FileStack },
   { href: "/billing", label: "Billing & Invoices", icon: ReceiptText },
   { href: "/audits", label: "Quality Audits", icon: ShieldAlert },
