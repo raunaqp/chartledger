@@ -27,7 +27,7 @@ export const dynamic = "force-dynamic";
 
 export default async function AuditsPage() {
   const env = envReport();
-  if (!env.databaseUrlPresent || !env.stripeKeyPresent) {
+  if (!env.databaseUrlPresent) {
     return (
       <Card className="p-6 text-sm text-navy-600">
         Quality audits need <Mono>DATABASE_URL</Mono> and{" "}

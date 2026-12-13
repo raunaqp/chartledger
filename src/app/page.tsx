@@ -32,7 +32,7 @@ export const dynamic = "force-dynamic";
 
 export default async function OverviewPage() {
   const env = envReport();
-  if (!env.databaseUrlPresent || !env.stripeKeyPresent) {
+  if (!env.databaseUrlPresent) {
     return <GettingStarted />;
   }
 

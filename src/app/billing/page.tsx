@@ -30,11 +30,10 @@ export const dynamic = "force-dynamic";
 
 export default async function BillingPage() {
   const env = envReport();
-  if (!env.databaseUrlPresent || !env.stripeKeyPresent) {
+  if (!env.databaseUrlPresent) {
     return (
       <Card className="p-6 text-sm text-navy-600">
-        Billing needs <Mono>DATABASE_URL</Mono> and <Mono>STRIPE_SECRET_KEY</Mono> to
-        be configured.
+        Billing needs <Mono>DATABASE_URL</Mono> to be configured.
       </Card>
     );
   }

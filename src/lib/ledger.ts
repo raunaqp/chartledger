@@ -36,16 +36,23 @@ export async function listVendors(): Promise<Vendor[]> {
 
 /* ------------------------------------------------------- chart numbers */
 
-async function nextChartSequence(count: number): Promise<number> {
-  // Reserve a contiguous block so concurrent processing cannot collide.
-  const row = await one<{ next: string }>(
-    `select coalesce(max(substring(id from '[0-9]+$')::int), 0) + 1 as next from charts`,
+/**
+ * Reserves `count` chart numbers atomically from a Postgres sequence, so two
+ * concurrent "Process 10 charts" clicks can never collide on an id.
+ */
+async function reserveChartIds(count: number): Promise<string[]> {
+  // Advance the sequence past any ids inserted explicitly by the seeder.
+  await query(
+    `select setval('chart_seq', greatest(
+       coalesce((select max(substring(id from '[0-9]+$')::int) from charts), 0),
+       (select last_value from chart_seq)
+     ))`,
   );
-  return Number(row?.next ?? 1);
-}
-
-function chartId(seq: number): string {
-  return `CHART-${String(seq).padStart(6, "0")}`;
+  const rows = await query<{ n: string }>(
+    `select nextval('chart_seq') as n from generate_series(1, $1)`,
+    [count],
+  );
+  return rows.map((r) => `CHART-${String(Number(r.n)).padStart(6, "0")}`);
 }
 
 /* ------------------------------------------------------- meter events */
@@ -156,15 +163,15 @@ export async function processCharts(
   }
   await ensureVendors();
 
-  const start = await nextChartSequence(count);
+  const ids = await reserveChartIds(count);
   const r = rng(Date.now() % 2147483647);
   const now = new Date();
   const period = periodOf(now);
 
-  const drafts = Array.from({ length: count }, (_, i) => {
+  const drafts = ids.map((id, i) => {
     const outcome = opts.outcome ?? drawOutcome(r);
     const processedAt = new Date(now.getTime() + i * 37);
-    return buildChart(r, chartId(start + i), outcome, processedAt);
+    return buildChart(r, id, outcome, processedAt);
   });
 
   const inserted = await transaction(async (client) => {

@@ -82,6 +82,8 @@ create table if not exists config (
   updated_at timestamptz not null default now()
 );
 
+create sequence if not exists chart_seq;
+
 create table if not exists vendors (
   id     text primary key,
   name   text not null,
