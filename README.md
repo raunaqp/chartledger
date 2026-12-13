@@ -5,16 +5,27 @@
 Outcome-based billing and quality reconciliation for cross-border healthcare
 operations, built on Stripe Billing.
 
-### ▶ [Watch the 107-second product demo](https://github.com/raunaqp/chartledger/blob/main/demo/ChartLedger_Demo.mp4)
+### ▶ [Watch the full product demo — 2 min 24 s](https://github.com/raunaqp/chartledger/blob/main/demo/ChartLedger_Final_Demo.mp4)
 
-Narrated walkthrough, 1080p — recorded against the live deployment.
-Narration and cue timings: [`demo/voiceover.md`](./demo/voiceover.md)
+The complete product: clinical documentation → AI-assisted coding → human
+quality review → outcome-based billing → financial reconciliation. Narrated,
+captioned, 1080p. Script and cue timings:
+[`demo/voiceover-final.md`](./demo/voiceover-final.md)
+
+> AI Chart Intake is shown in a **controlled local environment** — it is
+> disabled in production. Everything else in the video is the live deployment.
+> AI suggestions are not clinically validated and require human review.
+
+<sub>Earlier demo (Stripe billing workflow only, 1 min 47 s):
+[`demo/ChartLedger_Demo.mp4`](./demo/ChartLedger_Demo.mp4) ·
+[`demo/voiceover.md`](./demo/voiceover.md)</sub>
 
 | | |
 | --- | --- |
 | **Live app** | https://chartledger.vercel.app |
 | **Guided walkthrough** | https://chartledger.vercel.app/demo |
-| **Recorded demo** | [`demo/ChartLedger_Demo.mp4`](./demo/ChartLedger_Demo.mp4) |
+| **Final demo video** | [`demo/ChartLedger_Final_Demo.mp4`](./demo/ChartLedger_Final_Demo.mp4) — 2:24 |
+| **Earlier demo** | [`demo/ChartLedger_Demo.mp4`](./demo/ChartLedger_Demo.mp4) — 1:47, billing only |
 
 > ⚠️ **This is a Stripe test-mode hackathon demonstration, not a production
 > healthcare billing deployment.** All chart records, patient references,
