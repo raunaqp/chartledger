@@ -109,6 +109,49 @@ const suggestion = z.object({
     ),
 });
 
+/**
+ * The extraction runs as two structured calls rather than one.
+ *
+ * Anthropic compiles a structured-output schema into a grammar, and the single
+ * combined schema exceeded the size the API will compile
+ * ("The compiled grammar is too large"). Splitting clinical extraction from
+ * coding suggestions halves each grammar and lets the coding pass reason over
+ * the findings the first pass established. The two responses are merged back
+ * into one `ClinicalExtractionParsed`, so nothing downstream changes.
+ */
+export const clinicalCoreSchema = z.object({
+  encounter: z.object({
+    encounter_date: z.string(),
+    encounter_type: z.string(),
+    setting: z.string(),
+    provider: z.string(),
+    specialty: z.string(),
+    payer: z.string(),
+    chief_complaint: z.string(),
+    evidence: z.array(evidenceRef),
+  }),
+  history_of_present_illness: z.object({
+    narrative: z
+      .string()
+      .describe(
+        "The HPI as the document records it. Empty string if the document contains no HPI — do not compose one.",
+      ),
+    evidence: z.array(evidenceRef),
+  }),
+  relevant_medical_history: z.array(finding),
+  diagnoses_and_symptoms: z.array(finding),
+  procedures: z.array(finding),
+  medications: z.array(medication),
+  laboratory_findings: z.array(lab),
+  documentation_gaps: z.array(gap),
+  ambiguities: z.array(ambiguity),
+  coder_notes: z.string(),
+});
+
+export const codingSuggestionsSchema = z.object({
+  icd10cm_suggestions: z.array(suggestion),
+});
+
 export const clinicalExtractionSchema = z.object({
   encounter: z.object({
     encounter_date: z.string(),
@@ -269,29 +312,13 @@ interface ModelRun {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-async function callModel(
-  doc: ChartDocument,
+async function callStructured<T>(
+  schema: Parameters<typeof zodOutputFormat>[0],
+  content: Anthropic.ContentBlockParam[],
   maxAttempts: number,
   onAttempt: (n: number) => Promise<void>,
-): Promise<ModelRun> {
-  const content: Anthropic.ContentBlockParam[] = [];
-  if (doc.format === "pdf") {
-    if (!doc.pdf_base64) {
-      throw new Error(
-        `Document ${doc.id} is a PDF but no PDF bytes were stored, so it cannot be sent to the model.`,
-      );
-    }
-    content.push({
-      type: "document",
-      source: {
-        type: "base64",
-        media_type: "application/pdf",
-        data: doc.pdf_base64,
-      },
-    });
-  }
-  content.push({ type: "text", text: userPrompt(doc) });
-
+  label: string,
+): Promise<{ parsed: T; inputTokens: number | null; outputTokens: number | null; attempts: number }> {
   let lastError: unknown = null;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
@@ -305,7 +332,7 @@ async function callModel(
         system: SYSTEM_PROMPT,
         output_config: {
           effort: EXTRACTION_EFFORT,
-          format: zodOutputFormat(clinicalExtractionSchema),
+          format: zodOutputFormat(schema),
         },
         messages: [{ role: "user", content }],
       });
@@ -313,22 +340,22 @@ async function callModel(
 
       if (message.stop_reason === "refusal") {
         throw new Error(
-          `The model declined this request (${message.stop_details?.category ?? "no category"}). Nothing was extracted.`,
+          `The model declined the ${label} pass (${message.stop_details?.category ?? "no category"}). Nothing was extracted.`,
         );
       }
       if (message.stop_reason === "max_tokens") {
         throw new Error(
-          `The model hit the ${EXTRACTION_MAX_TOKENS.toLocaleString("en-US")} output-token ceiling before finishing, so the extraction is incomplete and was discarded.`,
+          `The ${label} pass hit the ${EXTRACTION_MAX_TOKENS.toLocaleString("en-US")} output-token ceiling before finishing, so the extraction is incomplete and was discarded.`,
         );
       }
       if (!message.parsed_output) {
         throw new Error(
-          "The model's response did not validate against the extraction schema, so it was discarded rather than stored.",
+          `The model's ${label} response did not validate against the schema, so it was discarded rather than stored.`,
         );
       }
 
       return {
-        payload: message.parsed_output as ClinicalExtraction,
+        parsed: message.parsed_output as T,
         inputTokens: message.usage?.input_tokens ?? null,
         outputTokens: message.usage?.output_tokens ?? null,
         attempts: attempt,
@@ -342,8 +369,93 @@ async function callModel(
       throw new Error(describeAnthropicError(err));
     }
   }
-
   throw new Error(describeAnthropicError(lastError));
+}
+
+/** Compact view of pass 1, given to pass 2 so codes are grounded in findings. */
+function findingsDigest(core: z.infer<typeof clinicalCoreSchema>): string {
+  const line = (f: { name: string; detail: string; status: string; basis: string }) =>
+    `- ${f.name}${f.detail ? ` — ${f.detail}` : ""}${f.status ? ` (${f.status})` : ""} [${f.basis}]`;
+  return [
+    `Encounter: ${core.encounter.encounter_type || "not stated"} · ${core.encounter.encounter_date || "undated"}`,
+    "",
+    "Diagnoses and symptoms:",
+    ...core.diagnoses_and_symptoms.map(line),
+    "",
+    "Relevant medical history:",
+    ...core.relevant_medical_history.map(line),
+    "",
+    "Procedures:",
+    ...core.procedures.map(line),
+    "",
+    "Documentation gaps already recorded:",
+    ...core.documentation_gaps.map((g) => `- ${g.category}: ${g.description}`),
+    "",
+    "Ambiguities already recorded:",
+    ...core.ambiguities.map((a) => `- ${a.description}`),
+  ].join("\n");
+}
+
+async function callModel(
+  doc: ChartDocument,
+  maxAttempts: number,
+  onAttempt: (n: number) => Promise<void>,
+): Promise<ModelRun> {
+  const docContent: Anthropic.ContentBlockParam[] = [];
+  if (doc.format === "pdf") {
+    if (!doc.pdf_base64) {
+      throw new Error(
+        `Document ${doc.id} is a PDF but no PDF bytes were stored, so it cannot be sent to the model.`,
+      );
+    }
+    docContent.push({
+      type: "document",
+      source: {
+        type: "base64",
+        media_type: "application/pdf",
+        data: doc.pdf_base64,
+      },
+    });
+  }
+  docContent.push({ type: "text", text: userPrompt(doc) });
+
+  // Pass 1 — clinical extraction.
+  const core = await callStructured<z.infer<typeof clinicalCoreSchema>>(
+    clinicalCoreSchema,
+    docContent,
+    maxAttempts,
+    onAttempt,
+    "clinical extraction",
+  );
+
+  // Pass 2 — coding suggestions, over the same document plus pass 1's findings.
+  const codingContent: Anthropic.ContentBlockParam[] = [
+    ...docContent,
+    {
+      type: "text",
+      text: `A first pass over this same document extracted the following. Use it to ground your coding, but quote the DOCUMENT itself in supporting_text — not this summary.\n\n${findingsDigest(core.parsed)}\n\nNow propose ICD-10-CM codes. Propose a code only where you can quote the document verbatim in support of it. Where documentation is insufficient, propose nothing and rely on the gaps already recorded.`,
+    },
+  ];
+  const coding = await callStructured<z.infer<typeof codingSuggestionsSchema>>(
+    codingSuggestionsSchema,
+    codingContent,
+    maxAttempts,
+    onAttempt,
+    "coding suggestions",
+  );
+
+  const sum = (a: number | null, b: number | null) =>
+    a === null && b === null ? null : (a ?? 0) + (b ?? 0);
+
+  return {
+    payload: {
+      ...core.parsed,
+      icd10cm_suggestions: coding.parsed.icd10cm_suggestions,
+    } as ClinicalExtraction,
+    inputTokens: sum(core.inputTokens, coding.inputTokens),
+    outputTokens: sum(core.outputTokens, coding.outputTokens),
+    attempts: Math.max(core.attempts, coding.attempts),
+  };
 }
 
 /* ------------------------------------------------------ persistence */
