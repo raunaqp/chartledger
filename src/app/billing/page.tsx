@@ -7,6 +7,7 @@ import {
 import { ledgerSummary, listInvoices } from "@/lib/ledger";
 import { storedStripeConfig } from "@/lib/stripe-setup";
 import { prepaidState, CREDIT_PACKS } from "@/lib/prepaid";
+import { TopUpButtons } from "@/components/topup";
 import { currentPeriod } from "@/lib/synthetic";
 import { dashboardUrl } from "@/lib/stripe";
 import { envReport } from "@/lib/env";
@@ -410,7 +411,7 @@ export default async function BillingPage() {
       <Card>
         <CardHeader
           title="Prepaid credit packs"
-          subtitle="Bought through Stripe Checkout. Credits are granted only after Stripe confirms the payment, and only once per checkout session."
+          subtitle="Bought through Stripe Checkout. Credit is granted only after Stripe confirms payment, once per session, and applied to the customer balance where it offsets the next invoice."
           action={
             <span className="text-right">
               <span className="block text-[11px] font-semibold tracking-wide text-navy-500 uppercase">
@@ -422,22 +423,8 @@ export default async function BillingPage() {
             </span>
           }
         />
-        <div className="flex flex-wrap items-center gap-3 px-5 py-4">
-          {CREDIT_PACKS.map((pack) => (
-            <a
-              key={pack.amountCents}
-              href={pack.url}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2 text-[13px] font-semibold text-navy-800 ring-1 ring-navy-200 ring-inset transition-colors hover:bg-navy-50"
-            >
-              Buy {pack.label} credit
-              <ExternalLink className="size-3.5 text-navy-400" />
-            </a>
-          ))}
-          <span className="text-[12px] text-navy-400">
-            Opens Stripe Checkout in test mode · card 4242 4242 4242 4242
-          </span>
+        <div className="px-5 py-4">
+          <TopUpButtons packs={CREDIT_PACKS.map((p) => ({ ...p }))} />
         </div>
         {prepaid.purchases.length ? (
           <Table>
@@ -445,6 +432,7 @@ export default async function BillingPage() {
               <tr>
                 <Th>Checkout session</Th>
                 <Th>Purchased</Th>
+                <Th>Applied to customer balance</Th>
                 <Th right>Credit</Th>
               </tr>
             </thead>
@@ -453,6 +441,15 @@ export default async function BillingPage() {
                 <tr key={p.session_id}>
                   <Td><Mono>{p.session_id}</Mono></Td>
                   <Td className="text-[12.5px]">{dateTime(p.created_at)}</Td>
+                  <Td>
+                    {p.balance_txn_id ? (
+                      <Mono>{p.balance_txn_id}</Mono>
+                    ) : (
+                      <span className="text-[12px] text-rose-700">
+                        {p.grant_error ?? "not applied"}
+                      </span>
+                    )}
+                  </Td>
                   <Td right>{usd(p.amount_cents)}</Td>
                 </tr>
               ))}

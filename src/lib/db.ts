@@ -155,13 +155,18 @@ create table if not exists invoices (
 );
 
 create table if not exists prepaid_credits (
-  session_id   text primary key,
-  amount_cents integer not null,
-  currency     text not null default 'usd',
-  customer_id  text,
-  event_id     text,
-  created_at   timestamptz not null default now()
+  session_id      text primary key,
+  amount_cents    integer not null,
+  currency        text not null default 'usd',
+  customer_id     text,
+  event_id        text,
+  balance_txn_id  text,
+  grant_error     text,
+  created_at      timestamptz not null default now()
 );
+
+alter table prepaid_credits add column if not exists balance_txn_id text;
+alter table prepaid_credits add column if not exists grant_error text;
 
 create table if not exists stripe_events (
   id          text primary key,

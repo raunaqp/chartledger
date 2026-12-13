@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { stripe } from "@/lib/stripe";
 import { env } from "@/lib/env";
 import { query, logActivity, ensureSchema } from "@/lib/db";
+import { grantPrepaidCredit } from "@/lib/prepaid";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -147,36 +148,26 @@ export async function POST(req: Request) {
       }
       case "checkout.session.completed": {
         const session = event.data.object as Stripe.Checkout.Session;
-        // Grant once: the session id is the primary key, so a replayed event
-        // (or a second event referencing the same session) inserts nothing.
-        const granted = await query<{ session_id: string }>(
-          `insert into prepaid_credits (session_id, amount_cents, currency, customer_id, event_id)
-           values ($1,$2,$3,$4,$5)
-           on conflict (session_id) do nothing
-           returning session_id`,
-          [
-            session.id,
-            session.amount_total ?? 0,
-            session.currency ?? "usd",
-            typeof session.customer === "string"
-              ? session.customer
-              : (session.customer?.id ?? null),
-            event.id,
-          ],
-        );
-        if (granted.length) {
-          await logActivity(
-            "prepaid",
-            `Prepaid credit of $${((session.amount_total ?? 0) / 100).toFixed(2)} granted · checkout ${session.id}`,
-            session.id,
-          );
-        }
-        await markHandled(
+        const outcome = await grantPrepaidCredit(
+          {
+            id: session.id,
+            amount_total: session.amount_total ?? null,
+            currency: session.currency ?? null,
+            customer:
+              typeof session.customer === "string"
+                ? session.customer
+                : (session.customer?.id ?? null),
+            payment_status: session.payment_status ?? null,
+            metadata: session.metadata ?? null,
+          },
           event.id,
-          granted.length
-            ? "prepaid credit granted"
-            : "duplicate checkout session — no credit granted",
         );
+        await logActivity(
+          "webhook",
+          `checkout.session.completed · ${session.id} · $${((session.amount_total ?? 0) / 100).toFixed(2)} · ${outcome.reason}`,
+          session.id,
+        );
+        await markHandled(event.id, outcome.reason);
         break;
       }
       default: {
