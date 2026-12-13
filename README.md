@@ -154,6 +154,13 @@ aggregates asynchronously (20–60 s), so **invoicing is refused while Stripe's
 own computed total is still $0**, and charts are never attributed to a $0
 invoice.
 
+**Checkout (prepaid credit)** — `checkout.sessions.create` in `payment` mode,
+bound to the ChartLedger customer and tagged
+`purpose=chartledger_prepaid_credit`. The webhook ignores any session without
+that tag and refuses to grant unless `payment_status` is `paid`. A granted
+credit becomes a **customer balance transaction**, so prepaid credit, usage
+billing and quality credits all reconcile on one balance.
+
 **Credit notes** — `creditNotes.create` against the finalized invoice, with
 `amount` always set, plus `credit_amount` when the invoice is already paid so
 the credit lands on the customer balance and offsets the next invoice.
@@ -248,9 +255,13 @@ grey = synthetic record, amber = simulated locally.
 
 ## 9. Known limitations
 
-- **Prepaid Checkout top-ups are not implemented.** The webhook handler accepts
-  `checkout.session.completed`, but no Checkout session or payment link is
-  created anywhere in the app.
+- **Prepaid credit purchase is not proven end to end.** ChartLedger creates a
+  real Checkout Session bound to its customer, and the webhook grant path is
+  guarded and tested (signature failure, unsigned request, unpaid session,
+  non-ChartLedger session, replayed event — all correctly refuse to grant). The
+  *paid* path has not been exercised, because completing Stripe's hosted
+  Checkout requires entering card details on `checkout.stripe.com`. Until a
+  purchase is completed by a person, the prepaid balance reads $0.00.
 - **Stripe test clocks are not implemented.** Invoicing closes the real
   subscription period instead of advancing a simulated clock.
 - **No authentication.** Anyone with the URL can process charts and generate
