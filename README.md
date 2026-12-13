@@ -2,225 +2,262 @@
 
 **Every chart has a price. Every quality failure has a credit.**
 
-Usage-based billing and financial reconciliation for cross-border healthcare
-outsourcing — built on Stripe Billing.
+Outcome-based billing and quality reconciliation for cross-border healthcare
+operations, built on Stripe Billing.
+
+**Live demo:** https://chartledger.vercel.app · **Guided walkthrough:** https://chartledger.vercel.app/demo
+
+> ⚠️ **This is a Stripe test-mode hackathon demonstration, not a production
+> healthcare billing deployment.** All chart records, patient references,
+> vendors and coder identifiers are synthetic. No protected health information
+> (PHI) exists anywhere in this application. It is not HIPAA-compliant, has no
+> authentication, and must not be used with real patient or payment data.
 
 ---
 
-## The problem
+## 1. The problem
 
-US healthcare clinics, RCM firms and medical billing companies outsource medical
-coding to India-based service providers. Those contracts are billed by the hour
-or by the seat. An invoice says *1,600 hours* without telling the buyer how many
-charts were coded, what each chart cost, which charts needed human review, which
-failed quality audit, or how much rework they paid for.
+US healthcare billing companies, revenue cycle management (RCM) firms and
+clinic groups outsource medical coding to service providers in India. Those
+contracts are priced **per hour** or **per seat**.
 
-## The product
+So the invoice says *1,600 hours at $9.25*. It does not say:
 
-ChartLedger turns outsourced medical coding into **outcome-based, chart-level
-billing**. Every chart processed is a priced financial event metered in Stripe.
-When the buyer fails a chart in their quality audit, ChartLedger applies the
-matching financial correction in Stripe automatically — and never twice.
+- how many charts were actually coded,
+- what each chart cost,
+- which charts needed a senior certified coder,
+- which charts failed the buyer's quality audit,
+- how much rework the buyer paid for twice,
+- or which vendor delivered better value.
 
-| Coding outcome | Rate | Stripe billing meter |
+The buyer is purchasing an outcome — a correctly coded chart — but is billed
+for an input. Quality failures cost the buyer money twice and cost the vendor
+nothing.
+
+## 2. The solution
+
+ChartLedger turns outsourced medical coding into **chart-level, outcome-based
+billing**. Every chart processed becomes a priced financial event metered in
+Stripe. When the buyer fails a chart in their quality audit, the matching
+financial correction is applied in Stripe automatically — and never twice.
+
+| Coding outcome | Rate | Meaning |
 | --- | --- | --- |
-| Auto-coded | $5.00 / chart | `chartledger_auto_coded_chart` |
-| Human review | $8.00 / chart | `chartledger_human_review_chart` |
-| Missing documentation | $1.00 / chart | `chartledger_missing_documentation_chart` |
+| Auto-coded | **$5.00** / chart | Coded end-to-end by the vendor's primary coder, no escalation |
+| Human review | **$8.00** / chart | Escalated to a senior certified coder (CPC) before release |
+| Missing documentation | **$1.00** / chart | Could not be coded — returned to the provider, billed at the triage rate |
 
-Buyer: **Acme US Billing Services** — a US healthcare billing company, billed in
-USD by card. Delivery: three India-based vendor partners in Bengaluru, Hyderabad
-and Chennai.
+## 3. Target customer and business model
 
----
+**Buyer:** a US-based healthcare billing company, RCM provider or mid-sized
+clinic group processing thousands of outsourced charts a month. Modelled here
+as *Acme US Billing Services*, Philadelphia PA, billed in **USD** by card.
 
-## What is real, and what is synthetic
+**Delivery:** India-based vendor partners in Bengaluru, Hyderabad and Chennai.
 
-ChartLedger never presents a calculation as a Stripe result.
+**Cross-border economics:** the US buyer is invoiced in USD on a Stripe
+subscription; delivery happens offshore. ChartLedger prices the *outcome* the
+buyer receives rather than the *hours* the vendor spends, and makes the
+quality-adjusted cost of each offshore vendor directly comparable.
 
-**Real Stripe test-mode objects**, created by this application:
+**Revenue model:** usage-based. One monthly subscription carrying three metered
+prices; the buyer pays per chart delivered, net of quality credits.
 
-- 1 customer, 1 product, 3 billing meters, 3 metered recurring prices
-- 1 active monthly subscription carrying all three metered price items
-- Meter events — one per processed chart, idempotent by chart id
-- Meter event adjustments — cancel usage for a chart that fails audit pre-invoice
-- Invoices — created by closing the subscription's usage period, then finalized
-- Credit notes — issued against finalized invoices when an invoiced chart fails audit
-- Customer balance transactions — where credits land and offset the next invoice
-- Webhooks — signature-verified, idempotent
-
-**Synthetic demonstration data**: chart ids, specialties, payers, CPT/ICD counts,
-coder references, vendor names, and the seeded 2,400-chart history. No real
-patient information exists anywhere in this application. Seeded charts are
-labelled *Seeded demo data* in the UI and carry no Stripe object ids.
-
----
-
-## Core workflows
-
-**A · Chart processing** — Process 1 or 10 charts. Each writes a ledger row and
-submits a real Stripe meter event. Search by chart id, filter by outcome, audit
-status, billing status and period. Every chart is traceable from processing
-through meter event, invoice and credit note.
-
-**B · Stripe Billing** — Idempotent provisioning of customer, meters, metered
-prices and subscription. Meter events carry an identifier derived from the chart
-id, so a retry is rejected by Stripe as a duplicate rather than billed twice.
-
-**C · Monthly invoicing** — Three clearly separated views: (1) ChartLedger's
-local ledger preview, (2) Stripe's own computed upcoming invoice, (3) real
-finalized Stripe invoices. *Generate Stripe invoice* closes the usage period on
-the subscription and finalizes the invoice Stripe issues.
-
-Stripe aggregates meter events asynchronously (20–60 seconds). Invoicing is
-blocked until Stripe's own computed upcoming invoice is non-zero, and charts are
-never attributed to a $0 invoice — otherwise closing the period too early marks
-delivered charts as billed when Stripe charged nothing for them.
-
-**D · Quality audit and automatic credits** — Fail any processed chart:
-
-- *Not yet invoiced* → the chart is withdrawn from billable usage, and if its
-  meter event already reached Stripe a **meter event adjustment** cancels that
-  usage. No credit note is created, because there is no invoice to credit.
-- *Already invoiced* → a real **Stripe credit note** is issued against the
-  finalized invoice under a credit key unique to that chart and audit. The credit
-  applies to the customer balance and offsets the next invoice.
-
-Duplicate prevention is enforced in three places: a unique `credit_key` column, a
-Stripe idempotency key on the credit note request, and a pre-flight check that
-returns the original correction instead of issuing a second one.
-
-**E · Vendor performance** — First-pass acceptance, coding accuracy, rework rate,
-credits recovered, cost per processed chart and **cost per accepted chart** — the
-number that decides which vendor is actually cheaper. All derived from the chart
-ledger.
-
----
-
-## Stack
-
-Next.js 16 (App Router) · TypeScript · Tailwind CSS v4 · Stripe Node SDK 23
-(API version `2026-11-18.endive`) · Postgres · Vercel.
-
-Stripe secrets are server-side only. There is no authentication — this is a
-hackathon demonstration build.
-
----
-
-## Setup
-
-```bash
-npm install
-cp .env.example .env.local        # then fill in the values below
-npm run dev
-```
-
-### 1. Database
-
-Any Postgres instance works; the schema is created automatically on first query.
+## 4. Architecture and data flow
 
 ```
-DATABASE_URL=postgresql://user:password@host:5432/chartledger
+ Chart processed
+   └─> charts row written        (Postgres — ledger first, Stripe second)
+        └─> Stripe meter event   (identifier = chart id → retries cannot double-bill)
+             └─> Stripe aggregates usage against the metered price
+                  └─> close period → finalized Stripe invoice
+                       └─> charts linked to invoice id
+
+ Quality audit failure
+   ├─ chart NOT invoiced  ─> Stripe meter event adjustment (usage cancelled)
+   │                         chart → billing_status 'excluded', meter 'cancelled'
+   └─ chart ALREADY invoiced ─> Stripe credit note against the finalized invoice
+                               → customer balance → offsets next invoice
+
+ Stripe webhooks ─> signature verified ─> event id claimed ─> ledger reconciled
 ```
 
-### 2. Stripe test key
+**Stack:** Next.js 16 (App Router) · TypeScript · Tailwind CSS v4 · Stripe Node
+SDK 23 (API `2026-11-18.endive`) · Postgres (Neon) · Vercel.
 
-Get a **test mode** secret key from
-<https://dashboard.stripe.com/test/apikeys>:
+Stripe secrets are server-side only; no Stripe key ever reaches the browser.
+There is no authentication — this is a demonstration build.
 
-```
-STRIPE_SECRET_KEY=sk_test_...
-```
+**Key modules**
 
-ChartLedger refuses to pretend: if the key is missing, every page says so and no
-action claims success.
+| Path | Responsibility |
+| --- | --- |
+| `src/lib/stripe-setup.ts` | Idempotent provisioning of customer, product, meters, prices, subscription |
+| `src/lib/ledger.ts` | Chart processing, meter event submission, metrics, vendor scorecard |
+| `src/lib/billing.ts` | Local preview, Stripe-computed preview, invoice generation, balance |
+| `src/lib/audits.ts` | Quality audit, meter event cancellation, credit notes, duplicate guards |
+| `src/lib/seed.ts` | The seeded demonstration workload (clearly labelled, never sent to Stripe) |
+| `src/lib/demo.ts` | Read-only data for the guided demo — cannot mutate Stripe |
+| `src/app/api/webhooks/stripe/route.ts` | Signature-verified, idempotent webhook handler |
 
-### 3. Provision Stripe Billing
-
-Open **Stripe Integration** in the app and click **Provision Stripe Billing**.
-This creates the customer, product, three meters, three metered prices and the
-subscription — idempotently, so running it again reuses what exists.
-
-### 4. Webhooks
-
-Local:
-
-```bash
-stripe listen --forward-to localhost:3000/api/webhooks/stripe
-# copy the printed whsec_... into STRIPE_WEBHOOK_SECRET
-```
-
-Hosted: add an endpoint at `https://<your-domain>/api/webhooks/stripe` in the
-[Stripe dashboard](https://dashboard.stripe.com/test/webhooks) for
-`invoice.finalized`, `invoice.paid`, `invoice.payment_failed` and
-`credit_note.created`, then set `STRIPE_WEBHOOK_SECRET`.
-
-### 5. Load the demonstration workload
-
-Click **Load demo workload** on the Overview page.
-
----
-
-## Deployment (Vercel)
-
-```bash
-vercel login
-vercel link
-vercel env add STRIPE_SECRET_KEY production
-vercel env add STRIPE_WEBHOOK_SECRET production
-vercel env add DATABASE_URL production
-vercel --prod
-```
-
-The Postgres instance must be reachable from Vercel — a managed Postgres
-(Neon, Supabase, RDS) rather than a laptop-local one.
-
----
-
-## Demo script (2 minutes)
-
-See [`DEMO.md`](./DEMO.md).
-
----
-
-## Database schema
+**Database schema**
 
 | Table | Purpose |
 | --- | --- |
 | `charts` | The chart ledger: outcome, price, billing status, audit status, meter event identifier, invoice id, credit note id |
 | `audits` | Every quality audit with its unique `credit_key` and correction status |
 | `invoices` | Stripe invoice objects mirrored locally for reconciliation |
-| `stripe_events` | Webhook event ids — the idempotency guard |
+| `stripe_events` | Webhook event ids — the replay guard (primary key) |
 | `vendors` | India-based delivery partners |
 | `config` | Provisioned Stripe object ids |
 | `activity` | Ledger and reconciliation event log |
 
----
+## 5. Exactly how Stripe is used
 
-## Verified against live Stripe test mode
+**Billing Meters** — three meters, one per coding outcome
+(`chartledger_auto_coded_chart`, `chartledger_human_review_chart`,
+`chartledger_missing_documentation_chart`). Aggregation `count`, customer
+mapping `by_id` on `stripe_customer_id`.
 
-Confirmed end to end on 13 Dec 2026 against the deployed app:
+**Meter events** — one per completed chart, created with
+`billing.meterEvents.create`. The `identifier` is derived from the chart id
+(`cl_chart_002431`), so Stripe rejects a repeat of the same chart as a duplicate
+rather than billing it twice.
+
+**Meter event adjustments** — `billing.meterEventAdjustments.create` with
+`type: "cancel"` withdraws usage for a chart that fails audit *before* it is
+invoiced, so the usage never reaches an invoice.
+
+**Metered recurring prices** — three prices at $5.00 / $8.00 / $1.00,
+`recurring.usage_type = "metered"`, each attached to its meter.
+
+**Subscription** — one active monthly subscription carrying all three metered
+price items for the buyer, with a test card as default payment method.
+
+**Invoice preview** — `invoices.createPreview` returns Stripe's own computed
+upcoming invoice. The UI keeps this visually distinct from ChartLedger's local
+ledger calculation and from a real finalized invoice.
+
+**Invoices** — generation updates the subscription's `billing_cycle_anchor` to
+`{ type: "now" }`, which closes the usage period and makes Stripe issue an
+invoice for the aggregated meter events; ChartLedger then finalizes it. Stripe
+aggregates asynchronously (20–60 s), so **invoicing is refused while Stripe's
+own computed total is still $0**, and charts are never attributed to a $0
+invoice.
+
+**Credit notes** — `creditNotes.create` against the finalized invoice, with
+`amount` always set, plus `credit_amount` when the invoice is already paid so
+the credit lands on the customer balance and offsets the next invoice.
+
+**Customer balance transactions** — read back via
+`customers.listBalanceTransactions` and shown on the Billing page as the
+next-invoice reconciliation.
+
+**Webhooks** — `/api/webhooks/stripe` verifies the Stripe signature on every
+request (unsigned requests are rejected with HTTP 400) and claims each event id
+in `stripe_events` before processing, so a Stripe retry cannot apply the same
+change twice. Handled: `invoice.finalized`, `invoice.paid`,
+`invoice.payment_failed`, `credit_note.created`, `checkout.session.completed`.
+
+### Duplicate-credit prevention (three layers)
+
+1. **Pre-flight check** — a chart with an existing correction returns the
+   original credit note instead of issuing a second one.
+2. **Unique `credit_key`** — one audit per chart can only ever produce one
+   credit row (`audit:CHART-002440:v1`, database unique constraint).
+3. **Stripe idempotency key** — scoped to invoice, amount and allocation, so an
+   identical replayed request returns the original credit note.
+
+## 6. Setup
+
+```bash
+npm install
+cp .env.example .env.local      # fill in the values below
+npm run dev
+```
+
+| Variable | Purpose |
+| --- | --- |
+| `DATABASE_URL` | Postgres connection string for the chart ledger |
+| `STRIPE_SECRET_KEY` | Stripe **test mode** secret key (`sk_test_…`) |
+| `STRIPE_WEBHOOK_SECRET` | Signing secret for `/api/webhooks/stripe` |
+
+Then:
+
+1. Open **Stripe Integration** → **Provision Stripe Billing** (idempotent).
+2. Open **Overview** → **Load demo workload**.
+3. Webhooks — local: `stripe listen --forward-to localhost:3000/api/webhooks/stripe`.
+   Hosted: add an endpoint at `https://<domain>/api/webhooks/stripe`.
+
+### Deployment (Vercel)
+
+```bash
+vercel link
+vercel integration add neon --non-interactive --no-claim   # or any hosted Postgres
+vercel env add STRIPE_SECRET_KEY production
+vercel env add STRIPE_WEBHOOK_SECRET production
+vercel deploy --prod
+```
+
+## 7. Verified demo scenario
+
+Confirmed end to end against live Stripe test mode on 13 Dec 2026, on the
+deployed application:
 
 | Step | Result |
 | --- | --- |
 | Provisioning | customer, product, 3 meters, 3 metered prices, 1 subscription created |
-| Meter events | 40/40 accepted; Stripe aggregated to 31 / 8 / 1 = $220.00 |
-| Invoice | `in_…` finalized, paid, $220.00, 40 charts attributed |
-| Credit note (invoiced chart) | `cn_…` $5.00, applied to customer balance |
-| Duplicate credit | second attempt returned the original credit note; no second credit |
-| Pre-invoice failure | meter event cancelled in Stripe; no credit note created |
-| Webhook | `credit_note.created` received, signature verified, reconciled |
-| Unsigned webhook | rejected with HTTP 400 |
+| Meter events | 40/40 accepted; Stripe aggregated 31 / 8 / 1 = **$220.00** |
+| Invoice | finalized and **paid**, $220.00, 40 charts attributed, reconciles exactly |
+| Credit note (invoiced chart) | $5.00 applied to customer balance |
+| Duplicate credit | second attempt returned the original credit note — no second credit |
+| Pre-invoice failure | meter event **cancelled** in Stripe; no credit note created |
+| Webhook | `credit_note.created` received, signature verified, reconciled to the ledger |
+| Unsigned webhook | rejected with **HTTP 400** |
 
 Three API differences in version `2026-11-18.endive` were found against the live
 API and fixed: `billing_cycle_anchor` takes an object, credit notes require
 `amount` (not `credit_amount` alone), and Stripe idempotency keys are bound to
 the parameters they were first used with.
 
-## Guarantees
+See [`DEMO.md`](./DEMO.md) for the click-by-click script.
 
-- No chart is billed twice — meter event identifiers are derived from the chart id.
-- No chart is credited twice — unique credit key, Stripe idempotency key, pre-flight check.
+## 8. What is real, and what is synthetic
+
+**Real Stripe test-mode objects** created by this application: customer,
+product, 3 billing meters, 3 metered prices, subscription, meter events, meter
+event adjustments, invoices, credit notes, customer balance transactions,
+webhook deliveries.
+
+**Synthetic demonstration data**: chart ids, patient references, specialties,
+payers, CPT/ICD counts, coder references, vendor names, and the seeded
+2,400-chart history. Seeded charts are labelled *Seeded demo data* in the UI and
+carry **no Stripe object ids** — they were never sent to Stripe.
+
+The guided demo marks provenance explicitly: green = real Stripe object,
+grey = synthetic record, amber = simulated locally.
+
+## 9. Known limitations
+
+- **Prepaid Checkout top-ups are not implemented.** The webhook handler accepts
+  `checkout.session.completed`, but no Checkout session or payment link is
+  created anywhere in the app.
+- **Stripe test clocks are not implemented.** Invoicing closes the real
+  subscription period instead of advancing a simulated clock.
+- **No authentication.** Anyone with the URL can process charts and generate
+  invoices in the connected Stripe test account.
+- **Not HIPAA-compliant and not for PHI.** Synthetic records only.
+- **Meter aggregation latency is visible.** Invoicing is blocked for 20–60 s
+  after usage is submitted, by design, rather than producing a $0 invoice.
+- **Single tenant.** One hard-coded buyer; no multi-customer routing.
+- **Mobile layout is built responsively but has not been verified on a physical
+  device.**
+
+## 10. Guarantees
+
+- No chart is billed twice — meter event identifiers derive from the chart id.
+- No chart is credited twice — pre-flight check, unique credit key, Stripe idempotency key.
 - No credit note is created against an invoice that does not exist.
-- No fake Stripe success states — failures surface the Stripe error.
+- No charts are attributed to a $0 invoice.
+- No fake Stripe success states — failures surface the actual Stripe error.
 - No real patient data.

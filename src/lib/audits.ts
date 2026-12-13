@@ -122,12 +122,18 @@ export async function failChart(
 
     const correctionStatus: CorrectionStatus = "excluded_pre_invoice";
     await transaction(async (client) => {
+      // Reflect what actually happened to the usage in Stripe: 'cancelled' when
+      // the meter event was withdrawn, 'skipped' when none was ever sent.
       await client.query(
         `update charts set audit_status = 'failed', billing_status = 'excluded',
                            credit_cents = $2,
-                           meter_event_status = case when meter_event_status = 'sent' then 'sent' else 'skipped' end
+                           meter_event_status = $3
          where id = $1`,
-        [chart.id, creditCents],
+        [
+          chart.id,
+          creditCents,
+          adj.ok ? "cancelled" : chart.meter_event_status === "sent" ? "sent" : "skipped",
+        ],
       );
       await client.query(
         `insert into audits (chart_id, credit_key, result, reason, original_cents,

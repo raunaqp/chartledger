@@ -9,11 +9,13 @@ import {
   ShieldAlert,
   Building2,
   Settings2,
+  Compass,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
 
 const ITEMS = [
-  { href: "/", label: "Overview", icon: LayoutDashboard },
+  { href: "/demo", label: "Guided Demo", icon: Compass },
+  { href: "/overview", label: "Overview", icon: LayoutDashboard },
   { href: "/charts", label: "Charts", icon: FileStack },
   { href: "/billing", label: "Billing & Invoices", icon: ReceiptText },
   { href: "/audits", label: "Quality Audits", icon: ShieldAlert },
@@ -26,7 +28,7 @@ export function Nav() {
   return (
     <nav className="flex gap-1 overflow-x-auto px-2 pb-2 lg:flex-col lg:overflow-visible lg:px-3 lg:pb-0">
       {ITEMS.map(({ href, label, icon: Icon }) => {
-        const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
+        const active = pathname === href || pathname.startsWith(`${href}/`);
         return (
           <Link
             key={href}

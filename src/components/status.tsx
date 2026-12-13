@@ -38,6 +38,7 @@ export function MeterBadge({ status }: { status: MeterEventStatus }) {
     not_sent: { tone: "amber", label: "Not sent" },
     failed: { tone: "red", label: "Rejected by Stripe" },
     skipped: { tone: "slate", label: "Never billed" },
+    cancelled: { tone: "amber", label: "Usage cancelled in Stripe" },
     historical: { tone: "slate", label: "Seeded demo data" },
   };
   const v = map[status];

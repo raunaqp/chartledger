@@ -1,365 +1,269 @@
 import Link from "next/link";
 import { envReport } from "@/lib/env";
-import {
-  ledgerSummary,
-  recentActivity,
-  recentFailures,
-  vendorScorecard,
-  listCharts,
-} from "@/lib/ledger";
 import { storedStripeConfig } from "@/lib/stripe-setup";
-import { currentPeriod } from "@/lib/synthetic";
-import { SEED_TOTAL } from "@/lib/seed";
+import { ledgerSummary } from "@/lib/ledger";
+import { one } from "@/lib/db";
+import { OUTCOME_LIST } from "@/lib/pricing";
+import { Card, Mono, Badge } from "@/components/ui/primitives";
+import { num, usd } from "@/lib/format";
+import type { InvoiceRecord } from "@/lib/types";
 import {
-  Card,
-  CardHeader,
-  Empty,
-  Mono,
-  SectionTitle,
-  StatCard,
-  Table,
-  Td,
-  Th,
-  Badge,
-} from "@/components/ui/primitives";
-import { OutcomeMix } from "@/components/outcome-mix";
-import { DemoBar } from "@/components/demo-bar";
-import { AuditBadge, BillingBadge, OutcomeBadge } from "@/components/status";
-import { num, pct, periodLabel, relative, usd } from "@/lib/format";
-import { ArrowRight } from "lucide-react";
+  ArrowRight,
+  Play,
+  LayoutDashboard,
+  Gauge,
+  ReceiptText,
+  ShieldAlert,
+  RefreshCcw,
+  Building2,
+  FileStack,
+  CheckCircle2,
+} from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
-export default async function OverviewPage() {
+const STEPS = [
+  { n: 1, label: "Chart processing", icon: FileStack },
+  { n: 2, label: "Stripe usage meters", icon: Gauge },
+  { n: 3, label: "Invoice generation", icon: ReceiptText },
+  { n: 4, label: "Quality audit", icon: ShieldAlert },
+  { n: 5, label: "Automatic financial correction", icon: RefreshCcw },
+  { n: 6, label: "Vendor performance", icon: Building2 },
+];
+
+export default async function LandingPage() {
   const env = envReport();
-  if (!env.databaseUrlPresent) {
-    return <GettingStarted />;
+
+  let configured = false;
+  let summary: Awaited<ReturnType<typeof ledgerSummary>> | null = null;
+  let invoice: InvoiceRecord | null = null;
+
+  if (env.databaseUrlPresent) {
+    try {
+      const cfg = await storedStripeConfig();
+      configured = Boolean(cfg.customerId && cfg.subscriptionId);
+      summary = await ledgerSummary();
+      invoice = await one<InvoiceRecord>(
+        `select * from invoices where coalesce(total_cents,0) > 0 order by created_at desc limit 1`,
+      );
+    } catch {
+      // Landing page still renders without the ledger; the banner reports why.
+    }
   }
 
-  const cfg = await storedStripeConfig();
-  const [allTime, thisPeriod, vendors, activity, failures, latestCharts] =
-    await Promise.all([
-      ledgerSummary(),
-      ledgerSummary(currentPeriod()),
-      vendorScorecard(),
-      recentActivity(8),
-      recentFailures(6),
-      listCharts({ limit: 8 }),
-    ]);
-
-  const seeded = allTime.totalCharts >= SEED_TOTAL;
-
   return (
-    <div className="space-y-6">
-      <SectionTitle
-        sub={`Outcome-based ledger for outsourced medical coding · current period ${periodLabel(currentPeriod())}`}
-      >
-        Overview
-      </SectionTitle>
+    <div className="space-y-10">
+      {/* ------------------------------------------------------------ hero */}
+      <section className="cl-fade">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[11px] font-semibold tracking-[0.14em] text-navy-500 uppercase">
+            ChartLedger
+          </span>
+          <Badge tone="amber">Stripe Test Mode</Badge>
+          <Badge tone="slate">Hackathon demo</Badge>
+        </div>
 
-      <DemoBar seeded={seeded} />
+        <h1 className="mt-4 text-3xl leading-[1.15] font-semibold tracking-tight text-navy-950 sm:text-4xl">
+          Every chart has a price.
+          <br />
+          <span className="text-accent-700">Every quality failure has a credit.</span>
+        </h1>
 
-      {allTime.totalCharts === 0 ? (
-        <Card>
-          <Empty>
-            No charts in the ledger yet. Use <strong>Load demo workload</strong>{" "}
-            above to bring in the seeded 2,400-chart history, then process charts
-            to bill Stripe for real.
-          </Empty>
-        </Card>
-      ) : null}
-
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          label="Charts processed"
-          value={num(allTime.totalCharts)}
-          sub={`${num(thisPeriod.totalCharts)} this period`}
-          tone="blue"
-        />
-        <StatCard
-          label="Gross billing"
-          value={usd(allTime.grossCents)}
-          sub={`${usd(thisPeriod.grossCents)} this period`}
-          tone="neutral"
-        />
-        <StatCard
-          label="Quality credits"
-          value={usd(allTime.creditCents)}
-          sub={`${num(allTime.failedCount)} charts failed audit`}
-          tone="red"
-        />
-        <StatCard
-          label="Net payable"
-          value={usd(allTime.netCents)}
-          sub="Gross less quality credits"
-          tone="green"
-        />
+        <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-navy-600">
+          Outcome-based billing and quality reconciliation for cross-border
+          healthcare operations. US healthcare billing companies pay per coded
+          chart, priced by coding outcome — and when a chart fails their quality
+          audit, the financial correction happens in Stripe automatically.
+        </p>
       </section>
 
-      <section className="grid gap-4 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <CardHeader
-            title="Processing outcome distribution"
-            subtitle="Every chart is priced by its coding outcome. Figures are computed from the chart ledger."
-            action={
-              <Link
-                href="/charts"
-                className="inline-flex items-center gap-1 text-[13px] font-semibold text-accent-700 hover:text-accent-800"
-              >
-                All charts <ArrowRight className="size-3.5" />
-              </Link>
-            }
-          />
-          <OutcomeMix buckets={allTime.byOutcome} total={allTime.totalCharts} />
+      {/* ------------------------------------------------------- entry CTAs */}
+      <section className="grid gap-4 lg:grid-cols-5">
+        <Card className="relative overflow-hidden p-6 lg:col-span-3">
+          <span className="absolute inset-x-0 top-0 h-0.5 bg-accent-500" />
+          <p className="text-[11px] font-semibold tracking-wide text-accent-700 uppercase">
+            Experience ChartLedger in 3 minutes
+          </p>
+          <h2 className="mt-2 text-lg font-semibold tracking-tight text-navy-950">
+            See how a completed chart becomes a metered Stripe event, an invoice
+            and a quality-linked credit
+          </h2>
+          <p className="mt-2 text-[13px] leading-relaxed text-navy-600">
+            A guided, self-explanatory walkthrough. Every Stripe object it shows
+            you is a real test-mode object created by this application —
+            inspected read-only. Nothing you click in the walkthrough bills
+            anyone.
+          </p>
+          <div className="mt-5 flex flex-wrap items-center gap-3">
+            <Link
+              href="/demo"
+              className="inline-flex items-center gap-2 rounded-lg bg-accent-600 px-4 py-2.5 text-[13px] font-semibold text-white transition-colors hover:bg-accent-700"
+            >
+              <Play className="size-4" />
+              Explore Guided Demo
+            </Link>
+            <Link
+              href="/overview"
+              className="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2.5 text-[13px] font-semibold text-navy-700 ring-1 ring-navy-200 ring-inset transition-colors hover:bg-navy-50"
+            >
+              <LayoutDashboard className="size-4" />
+              Explore Dashboard
+            </Link>
+            <span className="text-[12px] text-navy-400">No account required</span>
+          </div>
         </Card>
 
-        <Card>
-          <CardHeader
-            title="Quality acceptance"
-            subtitle="Share of processed charts that have not failed the buyer's audit."
-          />
-          <div className="px-5 py-4">
-            <p className="text-4xl font-semibold tracking-tight text-navy-950 tnum">
-              {pct(allTime.acceptanceRate, 2)}
-            </p>
-            <dl className="mt-4 space-y-2 text-[13px]">
-              <Row label="Charts audited" value={num(allTime.auditedCount)} />
-              <Row label="Audit failures" value={num(allTime.failedCount)} />
-              <Row label="Credits recovered" value={usd(allTime.creditCents)} />
-              <Row
-                label="Withheld pre-invoice"
-                value={usd(allTime.withheldCents)}
-              />
-            </dl>
-            <Link
-              href="/audits"
-              className="mt-4 inline-flex items-center gap-1 text-[13px] font-semibold text-accent-700 hover:text-accent-800"
-            >
-              Open quality audits <ArrowRight className="size-3.5" />
-            </Link>
+        <Card className="p-6 lg:col-span-2">
+          <p className="text-[11px] font-semibold tracking-wide text-navy-500 uppercase">
+            Explore the workflow
+          </p>
+          <p className="mt-1 text-[12px] text-navy-400">7 steps · 3 min</p>
+          <ol className="mt-4 space-y-2.5">
+            {STEPS.map(({ n, label, icon: Icon }) => (
+              <li key={n} className="flex items-center gap-3">
+                <span className="grid size-6 shrink-0 place-items-center rounded-md bg-navy-50 text-[11px] font-semibold text-navy-600">
+                  {n}
+                </span>
+                <Icon className="size-3.5 shrink-0 text-navy-400" />
+                <span className="text-[13px] text-navy-800">{label}</span>
+              </li>
+            ))}
+          </ol>
+          <Link
+            href="/demo"
+            className="mt-5 inline-flex items-center gap-1 text-[13px] font-semibold text-accent-700 hover:text-accent-800"
+          >
+            Start the walkthrough <ArrowRight className="size-3.5" />
+          </Link>
+        </Card>
+      </section>
+
+      {/* ------------------------------------------------------- live state */}
+      {summary ? (
+        <section>
+          <p className="mb-3 text-[11px] font-semibold tracking-wide text-navy-500 uppercase">
+            Live ledger · this deployment
+          </p>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <Figure label="Charts in the ledger" value={num(summary.totalCharts)} />
+            <Figure label="Gross billed" value={usd(summary.grossCents)} />
+            <Figure label="Quality credits" value={usd(summary.creditCents)} tone="red" />
+            <Figure
+              label="Finalized Stripe invoice"
+              value={invoice ? usd(invoice.total_cents) : "—"}
+              sub={invoice ? invoice.id : "none generated yet"}
+              mono={Boolean(invoice)}
+            />
+          </div>
+        </section>
+      ) : null}
+
+      {/* -------------------------------------------- how stripe powers this */}
+      <section>
+        <p className="mb-3 text-[11px] font-semibold tracking-wide text-navy-500 uppercase">
+          How Stripe powers ChartLedger
+        </p>
+        <Card className="divide-y divide-navy-100">
+          <div className="grid gap-x-8 gap-y-5 p-6 sm:grid-cols-2 lg:grid-cols-3">
+            <Explain
+              title="Billing Meters"
+              body="One meter per coding outcome. Each completed chart submits a meter event keyed to the Stripe customer."
+            />
+            <Explain
+              title="Metered prices"
+              body="Three recurring metered prices — $5.00, $8.00 and $1.00 per chart — attached to those meters."
+            />
+            <Explain
+              title="Subscription"
+              body="One active monthly subscription carrying all three metered price items for the US buyer."
+            />
+            <Explain
+              title="Invoices"
+              body="Closing the usage period makes Stripe aggregate the meter events and issue a real, finalized invoice."
+            />
+            <Explain
+              title="Credit notes"
+              body="A chart that fails audit after invoicing gets a real Stripe credit note, applied to the customer balance."
+            />
+            <Explain
+              title="Meter event adjustments"
+              body="A chart that fails audit before invoicing has its meter event cancelled, so the usage never reaches an invoice."
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 px-6 py-4 text-[12px] text-navy-500">
+            <span className="flex items-center gap-1.5">
+              {configured ? (
+                <>
+                  <CheckCircle2 className="size-3.5 text-emerald-600" />
+                  Stripe Billing provisioned on this deployment
+                </>
+              ) : (
+                "Stripe Billing is not provisioned on this deployment yet"
+              )}
+            </span>
+            <span>
+              Rates:{" "}
+              {OUTCOME_LIST.map(
+                (o) => `${o.label} $${(o.unitAmountCents / 100).toFixed(2)}`,
+              ).join(" · ")}
+            </span>
           </div>
         </Card>
       </section>
 
-      <section className="grid gap-4 lg:grid-cols-2">
-        <Card>
-          <CardHeader
-            title="Recent chart events"
-            subtitle="Chart-level ledger entries, newest first."
-          />
-          {latestCharts.length === 0 ? (
-            <Empty>No charts processed yet.</Empty>
-          ) : (
-            <Table>
-              <thead>
-                <tr>
-                  <Th>Chart</Th>
-                  <Th>Outcome</Th>
-                  <Th>Billing</Th>
-                  <Th right>Amount</Th>
-                </tr>
-              </thead>
-              <tbody>
-                {latestCharts.map((c) => (
-                  <tr key={c.id}>
-                    <Td>
-                      <Link
-                        href={`/charts?q=${c.id}`}
-                        className="mono text-[12px] font-medium text-accent-700 hover:underline"
-                      >
-                        {c.id}
-                      </Link>
-                      <span className="block text-[11px] text-navy-400">
-                        {relative(c.processed_at)} · {c.specialty}
-                      </span>
-                    </Td>
-                    <Td>
-                      <OutcomeBadge outcome={c.outcome} />
-                    </Td>
-                    <Td>
-                      <BillingBadge status={c.billing_status} />
-                    </Td>
-                    <Td right>{usd(c.billable_cents)}</Td>
-                  </tr>
-                ))}
-              </tbody>
-            </Table>
-          )}
-        </Card>
-
-        <Card>
-          <CardHeader
-            title="Recent audit failures"
-            subtitle="Each failure carries its own financial correction."
-          />
-          {failures.length === 0 ? (
-            <Empty>No audit failures recorded.</Empty>
-          ) : (
-            <ul className="divide-y divide-navy-100">
-              {failures.map((f) => (
-                <li key={f.id} className="px-5 py-3">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <Mono>{f.chart_id}</Mono>
-                      <p className="mt-0.5 text-[12px] leading-relaxed text-navy-600">
-                        {f.reason}
-                      </p>
-                    </div>
-                    <span className="shrink-0 text-right">
-                      <span className="block text-[13px] font-semibold text-rose-700 tnum">
-                        −{usd(f.credit_cents)}
-                      </span>
-                      <span className="block text-[11px] text-navy-400">
-                        {relative(f.created_at)}
-                      </span>
-                    </span>
-                  </div>
-                  {f.stripe_credit_note_id ? (
-                    <Badge tone="green" mono className="mt-1.5">
-                      {f.stripe_credit_note_id}
-                    </Badge>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-      </section>
-
-      <Card>
-        <CardHeader
-          title="Vendor performance"
-          subtitle="Quality-adjusted economics per India-based delivery partner."
-          action={
-            <Link
-              href="/vendors"
-              className="inline-flex items-center gap-1 text-[13px] font-semibold text-accent-700 hover:text-accent-800"
-            >
-              Full scorecard <ArrowRight className="size-3.5" />
-            </Link>
-          }
-        />
-        {vendors.every((v) => v.charts === 0) ? (
-          <Empty>No vendor activity yet.</Empty>
-        ) : (
-          <Table>
-            <thead>
-              <tr>
-                <Th>Vendor</Th>
-                <Th right>Charts</Th>
-                <Th right>First-pass rate</Th>
-                <Th right>Credits</Th>
-                <Th right>Cost / accepted chart</Th>
-              </tr>
-            </thead>
-            <tbody>
-              {vendors.map((v) => (
-                <tr key={v.vendor.id}>
-                  <Td>
-                    <span className="block font-medium text-navy-900">
-                      {v.vendor.name}
-                    </span>
-                    <span className="block text-[11px] text-navy-400">
-                      {v.vendor.city}
-                    </span>
-                  </Td>
-                  <Td right>{num(v.charts)}</Td>
-                  <Td right>{pct(v.firstPassRate)}</Td>
-                  <Td right>{usd(v.creditCents)}</Td>
-                  <Td right className="font-semibold">
-                    {usd(v.costPerAcceptedCents)}
-                  </Td>
-                </tr>
-              ))}
-            </tbody>
-          </Table>
-        )}
-      </Card>
-
-      <Card>
-        <CardHeader
-          title="Activity log"
-          subtitle="Ledger and Stripe reconciliation events."
-          action={
-            cfg.subscriptionId ? (
-              <Badge tone="blue" mono>
-                {cfg.subscriptionId}
-              </Badge>
-            ) : null
-          }
-        />
-        {activity.length === 0 ? (
-          <Empty>Nothing logged yet.</Empty>
-        ) : (
-          <ul className="divide-y divide-navy-100">
-            {activity.map((a) => (
-              <li
-                key={a.id}
-                className="flex items-start justify-between gap-4 px-5 py-2.5 text-[13px]"
-              >
-                <span className="text-navy-700">{a.message}</span>
-                <span className="shrink-0 text-[11px] text-navy-400">
-                  {relative(a.created_at)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
+      <p className="max-w-3xl text-xs leading-relaxed text-navy-400">
+        ChartLedger is a Stripe <strong>test-mode</strong> hackathon
+        demonstration, not a production healthcare billing deployment. All chart
+        records, patient references, vendors and coder identifiers are
+        synthetic. No protected health information exists anywhere in this
+        application. Stripe customers, meters, prices, subscriptions, invoices
+        and credit notes are real test-mode objects created by this app.
+      </p>
     </div>
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
+function Figure({
+  label,
+  value,
+  sub,
+  tone,
+  mono,
+}: {
+  label: string;
+  value: string;
+  sub?: string;
+  tone?: "red";
+  mono?: boolean;
+}) {
   return (
-    <div className="flex items-center justify-between gap-3">
-      <dt className="text-navy-500">{label}</dt>
-      <dd className="font-semibold text-navy-900 tnum">{value}</dd>
-    </div>
+    <Card className="p-5">
+      <p className="text-[11px] font-semibold tracking-wide text-navy-500 uppercase">
+        {label}
+      </p>
+      <p
+        className={`mt-2 text-2xl font-semibold tracking-tight tnum ${
+          tone === "red" ? "text-rose-700" : "text-navy-950"
+        }`}
+      >
+        {value}
+      </p>
+      {sub ? (
+        mono ? (
+          <Mono className="mt-1 block text-[10.5px]">{sub}</Mono>
+        ) : (
+          <p className="mt-1 text-xs text-navy-500">{sub}</p>
+        )
+      ) : null}
+    </Card>
   );
 }
 
-function GettingStarted() {
-  const env = envReport();
+function Explain({ title, body }: { title: string; body: string }) {
   return (
-    <div className="space-y-6">
-      <SectionTitle sub="ChartLedger needs two things before it can do anything real.">
-        Setup required
-      </SectionTitle>
-      <Card className="p-6">
-        <ol className="space-y-4 text-sm text-navy-700">
-          <li className="flex gap-3">
-            <span className="grid size-6 shrink-0 place-items-center rounded-full bg-navy-900 text-[12px] font-semibold text-white">
-              1
-            </span>
-            <span>
-              <strong className="block text-navy-900">
-                Postgres connection string
-              </strong>
-              Set <Mono>DATABASE_URL</Mono> — the chart ledger is persistent, not
-              in-memory. {env.databaseUrlPresent ? "✓ present" : "✗ missing"}
-            </span>
-          </li>
-          <li className="flex gap-3">
-            <span className="grid size-6 shrink-0 place-items-center rounded-full bg-navy-900 text-[12px] font-semibold text-white">
-              2
-            </span>
-            <span>
-              <strong className="block text-navy-900">Stripe test secret key</strong>
-              Set <Mono>STRIPE_SECRET_KEY</Mono> to an{" "}
-              <Mono>sk_test_…</Mono> key.{" "}
-              {env.stripeKeyPresent ? "✓ present" : "✗ missing"}
-            </span>
-          </li>
-        </ol>
-        <p className="mt-5 text-xs text-navy-500">
-          Once both are set, open{" "}
-          <Link href="/settings" className="font-semibold text-accent-700 underline">
-            Stripe Integration
-          </Link>{" "}
-          and provision the billing meters, metered prices and subscription.
-        </p>
-      </Card>
+    <div>
+      <p className="text-[13px] font-semibold text-navy-900">{title}</p>
+      <p className="mt-1 text-[12.5px] leading-relaxed text-navy-600">{body}</p>
     </div>
   );
 }

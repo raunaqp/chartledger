@@ -13,6 +13,7 @@ export type MeterEventStatus =
   | "sent"
   | "failed"
   | "skipped"
+  | "cancelled" // reached Stripe, then withdrawn by a meter event adjustment
   | "historical"; // seeded prior-period demonstration data, never sent to Stripe
 
 export type CorrectionStatus =
